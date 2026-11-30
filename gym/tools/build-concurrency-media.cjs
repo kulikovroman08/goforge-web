@@ -1,5 +1,5 @@
 // Deterministic theory media generator. Node >= 18, no npm dependencies.
-// Usage: node gym/tools/build-concurrency-media.cjs /path/to/IBMPlexMono-Regular.ttf
+// Usage: node gym/tools/build-concurrency-media.cjs /path/to/IBMPlexMono-Regular.ttf [spec-prefix]
 // Font: IBM Plex Mono Regular, SIL OFL, https://github.com/google/fonts/tree/main/ofl/ibmplexmono
 // The font is an external input; the repository contains only rendered media.
 'use strict';
@@ -6392,6 +6392,813 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "select-why",
+    "title": "Зачем нужен select",
+    "alt": "Зачем нужен select: Обычное чтение из a ждёт, хотя b уже готов. Select рассматривает обе операции. Выполняется только готовая ветка b. Один вызов возвращает одно значение.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "Пуст",
+            "нет отправителя",
+            6
+          ],
+          [
+            "Канал b",
+            "42",
+            "len=1, cap=1",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "v := <-a",
+        "note": "Обычное чтение из a ждёт, хотя b уже готов."
+      },
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "Пуст",
+            "не готов",
+            7
+          ],
+          [
+            "Канал b",
+            "42",
+            "готов к чтению",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "select {",
+        "note": "Select рассматривает обе операции."
+      },
+      {
+        "nodes": [
+          [
+            "Канал b",
+            "42",
+            "значение передано",
+            5
+          ],
+          [
+            "G",
+            "v=42, ok=true",
+            "выбрана ветка b",
+            4
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "case v, ok := <-b:",
+        "note": "Выполняется только готовая ветка b."
+      },
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "Пуст",
+            "не изменился",
+            7
+          ],
+          [
+            "G",
+            "42, b, true",
+            "b теперь пуст",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "return v, \"b\", ok",
+        "note": "Один вызов возвращает одно значение."
+      }
+    ]
+  },
+  {
+    "id": "select-switch",
+    "title": "Select и switch",
+    "alt": "Select и switch: Switch выбирает ветку по значению или условию. Select выбирает готовую коммуникацию. Здесь case — операция чтения, не условие.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "kind",
+            "message",
+            "значение",
+            4
+          ],
+          [
+            "switch",
+            "case message",
+            "сравнение",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "switch kind {",
+        "note": "Switch выбирает ветку по значению или условию."
+      },
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "Пуст",
+            "не готов",
+            7
+          ],
+          [
+            "Канал b",
+            "42",
+            "готов",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "select {",
+        "note": "Select выбирает готовую коммуникацию."
+      },
+      {
+        "nodes": [
+          [
+            "Канал b",
+            "42",
+            "прочитано",
+            5
+          ],
+          [
+            "G",
+            "Ветка b",
+            "ok=true",
+            4
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "case v, ok := <-b:",
+        "note": "Здесь case — операция чтения, не условие."
+      }
+    ]
+  },
+  {
+    "id": "select-ready",
+    "title": "Когда чтение готово",
+    "alt": "Когда чтение готово: Значение уже в буфере. Встречный отправитель позволяет прочитать. Исчерпанный закрытый канал всегда готов. Без готового case и default горутина ждёт.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Буфер a",
+            "7",
+            "len=1, cap=1",
+            5
+          ],
+          [
+            "G",
+            "Читает 7",
+            "ok=true",
+            4
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "case v, ok := <-a:",
+        "note": "Значение уже в буфере."
+      },
+      {
+        "nodes": [
+          [
+            "Sender",
+            "send 9",
+            "ожидает читателя",
+            6
+          ],
+          [
+            "G",
+            "Читает 9",
+            "без буфера",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "case v, ok := <-a:",
+        "note": "Встречный отправитель позволяет прочитать."
+      },
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "Закрыт",
+            "буфер пуст",
+            7
+          ],
+          [
+            "G",
+            "0, false",
+            "чтение готово",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "case v, ok := <-a:",
+        "note": "Исчерпанный закрытый канал всегда готов."
+      },
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "Пуст",
+            "нет отправителя",
+            6
+          ],
+          [
+            "G",
+            "Ожидание",
+            "если b тоже не готов",
+            6
+          ]
+        ],
+        "links": [],
+        "code": "select {",
+        "note": "Без готового case и default горутина ждёт."
+      }
+    ]
+  },
+  {
+    "id": "select-block",
+    "title": "Блокирующий select",
+    "alt": "Блокирующий select: Оба канала открыты, отправителей пока нет. Нет активного цикла опроса. Коммуникация пробуждает ожидающую G. Показан один допустимый порядок планирования.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "Пуст",
+            "не готов",
+            7
+          ],
+          [
+            "G",
+            "Running",
+            "проверяет case",
+            4
+          ],
+          [
+            "Канал b",
+            "Пуст",
+            "не готов",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "select {",
+        "note": "Оба канала открыты, отправителей пока нет."
+      },
+      {
+        "nodes": [
+          [
+            "G",
+            "Waiting",
+            "припаркована",
+            6
+          ],
+          [
+            "M + P",
+            "Другая G",
+            "может работать",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// ожидание коммуникации",
+        "note": "Нет активного цикла опроса."
+      },
+      {
+        "nodes": [
+          [
+            "Sender",
+            "b <- 42",
+            "передаёт значение",
+            4
+          ],
+          [
+            "G",
+            "Runnable",
+            "может продолжить",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "b <- 42",
+        "note": "Коммуникация пробуждает ожидающую G."
+      },
+      {
+        "nodes": [
+          [
+            "G",
+            "Running",
+            "v=42, ok=true",
+            5
+          ],
+          [
+            "Канал b",
+            "Пуст",
+            "значение получено",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "return v, \"b\", ok",
+        "note": "Показан один допустимый порядок планирования."
+      }
+    ]
+  },
+  {
+    "id": "select-choice",
+    "title": "Две готовые ветки",
+    "alt": "Две готовые ветки: Оба значения доступны до выбора. Равномерный псевдослучайный выбор готового case. Пример одного вызова: порядок case не приоритет.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "7",
+            "готов",
+            5
+          ],
+          [
+            "Канал b",
+            "42",
+            "готов",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "select {",
+        "note": "Оба значения доступны до выбора."
+      },
+      {
+        "nodes": [
+          [
+            "Вариант A",
+            "7, a, true",
+            "b сохраняет 42",
+            5
+          ],
+          [
+            "Вариант B",
+            "42, b, true",
+            "a сохраняет 7",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// один из двух вариантов",
+        "note": "Равномерный псевдослучайный выбор готового case."
+      },
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "Пуст",
+            "если выбран a",
+            7
+          ],
+          [
+            "Канал b",
+            "42",
+            "не прочитан",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "return v, \"a\", ok",
+        "note": "Пример одного вызова: порядок case не приоритет."
+      }
+    ]
+  },
+  {
+    "id": "select-closed",
+    "title": "Закрытый канал и ok",
+    "alt": "Закрытый канал и ok: Закрытие не удаляет накопленные значения. Первое чтение забирает значение из буфера. После исчерпания чтение возвращает zero value. Флаг ok отличает данные от завершения потока.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "0",
+            "len=1, cap=1",
+            4
+          ],
+          [
+            "G",
+            "close(a)",
+            "буфер сохраняется",
+            6
+          ]
+        ],
+        "links": [],
+        "code": "a <- 0; close(a)",
+        "note": "Закрытие не удаляет накопленные значения."
+      },
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "0",
+            "закрыт",
+            6
+          ],
+          [
+            "G",
+            "0, true",
+            "реальный ноль",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "v, ok := <-a",
+        "note": "Первое чтение забирает значение из буфера."
+      },
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "Пуст",
+            "закрыт",
+            7
+          ],
+          [
+            "G",
+            "0, false",
+            "синтетический ноль",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "v, ok = <-a",
+        "note": "После исчерпания чтение возвращает zero value."
+      },
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "Закрыт",
+            "всегда готов",
+            7
+          ],
+          [
+            "G",
+            "0, false",
+            "при каждом чтении",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "case v, ok := <-a:",
+        "note": "Флаг ok отличает данные от завершения потока."
+      }
+    ]
+  },
+  {
+    "id": "select-nil",
+    "title": "Nil отключает case",
+    "alt": "Nil отключает case: Nil не является закрытым каналом. В select участвует только готовая ветка b. Если оба входа nil, без default ожидание бесконечно.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "nil",
+            "никогда не готов",
+            7
+          ],
+          [
+            "Канал b",
+            "Пуст",
+            "открыт",
+            6
+          ]
+        ],
+        "links": [],
+        "code": "var a <-chan int",
+        "note": "Nil не является закрытым каналом."
+      },
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "nil",
+            "ветка отключена",
+            7
+          ],
+          [
+            "Канал b",
+            "42",
+            "готов",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "b <- 42",
+        "note": "В select участвует только готовая ветка b."
+      },
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "nil",
+            "без изменений",
+            7
+          ],
+          [
+            "G",
+            "42, b, true",
+            "b прочитан",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "return v, \"b\", ok",
+        "note": "Если оба входа nil, без default ожидание бесконечно."
+      }
+    ]
+  },
+  {
+    "id": "select-eval",
+    "title": "Порядок вычисления case",
+    "alt": "Порядок вычисления case: Операнды вычисляются в исходном порядке. Оба вызова выполняются до выбора. Порядок вычисления не задаёт приоритет.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "getA()",
+            "Вызов 1",
+            "возвращает a",
+            4
+          ],
+          [
+            "getB()",
+            "Ещё не вызван",
+            "следующий операнд",
+            7
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "case v := <-getA():",
+        "note": "Операнды вычисляются в исходном порядке."
+      },
+      {
+        "nodes": [
+          [
+            "getA()",
+            "Уже вычислен",
+            "a пуст",
+            7
+          ],
+          [
+            "getB()",
+            "Вызов 2",
+            "b содержит 42",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "case v := <-getB():",
+        "note": "Оба вызова выполняются до выбора."
+      },
+      {
+        "nodes": [
+          [
+            "Канал b",
+            "42",
+            "готов к чтению",
+            5
+          ],
+          [
+            "G",
+            "use(42)",
+            "только ветка b",
+            4
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "use(v)",
+        "note": "Порядок вычисления не задаёт приоритет."
+      }
+    ]
+  },
+  {
+    "id": "select-runtime",
+    "title": "Runtime: selectgo в Go 1.23",
+    "alt": "Runtime: selectgo в Go 1.23: Runtime проверяет готовность в порядке опроса. Одна G зарегистрирована в двух очередях. Победившая коммуникация будит G. После пробуждения удаляется проигравшая запись.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "recvq пуста",
+            "нет данных",
+            7
+          ],
+          [
+            "G",
+            "selectgo",
+            "опрос под lock",
+            4
+          ],
+          [
+            "Канал b",
+            "recvq пуста",
+            "нет данных",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "// poll ready cases",
+        "note": "Runtime проверяет готовность в порядке опроса."
+      },
+      {
+        "nodes": [
+          [
+            "recvq a",
+            "sudog A",
+            "ссылка на G",
+            6
+          ],
+          [
+            "G",
+            "Waiting",
+            "одна горутина",
+            6
+          ],
+          [
+            "recvq b",
+            "sudog B",
+            "ссылка на G",
+            6
+          ]
+        ],
+        "links": [
+          "bi",
+          "bi"
+        ],
+        "code": "// enqueue; gopark",
+        "note": "Одна G зарегистрирована в двух очередях."
+      },
+      {
+        "nodes": [
+          [
+            "Sender b",
+            "send 42",
+            "выиграла ветка b",
+            5
+          ],
+          [
+            "G",
+            "Runnable",
+            "результат получен",
+            4
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// wake winning G",
+        "note": "Победившая коммуникация будит G."
+      },
+      {
+        "nodes": [
+          [
+            "recvq a",
+            "Запись удалена",
+            "очистка ожидания",
+            7
+          ],
+          [
+            "G",
+            "Running",
+            "возврат из select",
+            5
+          ],
+          [
+            "recvq b",
+            "Запись снята",
+            "победитель",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "// remove losing wait records",
+        "note": "После пробуждения удаляется проигравшая запись."
+      }
+    ]
+  },
+  {
+    "id": "select-practice",
+    "title": "Практика: ReceiveEither",
+    "alt": "Практика: ReceiveEither: Проверь реальный ноль и имя источника. Ноль не означает закрытие. Отдельно проверь исчерпанный закрытый вход. Не добавляй default, close или новые горутины.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "0",
+            "реальные данные",
+            5
+          ],
+          [
+            "Канал b",
+            "nil",
+            "отключён",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "v, src, ok := ReceiveEither(a, b)",
+        "note": "Проверь реальный ноль и имя источника."
+      },
+      {
+        "nodes": [
+          [
+            "Результат",
+            "0, a, true",
+            "данные получены",
+            5
+          ],
+          [
+            "Тест",
+            "ok == true",
+            "успех",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// want: 0, a, true",
+        "note": "Ноль не означает закрытие."
+      },
+      {
+        "nodes": [
+          [
+            "Канал a",
+            "Закрыт",
+            "буфер пуст",
+            7
+          ],
+          [
+            "Канал b",
+            "nil",
+            "отключён",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "v, src, ok = ReceiveEither(a, b)",
+        "note": "Отдельно проверь исчерпанный закрытый вход."
+      },
+      {
+        "nodes": [
+          [
+            "Результат",
+            "0, a, false",
+            "поток исчерпан",
+            5
+          ],
+          [
+            "Тест",
+            "ok == false",
+            "успех",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// want: 0, a, false",
+        "note": "Не добавляй default, close или новые горутины."
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -6480,5 +7287,8 @@ if(typeof require==='function'&&require.main===module){
  const fs=require('node:fs'),path=require('node:path');
  if(!process.argv[2])throw Error('Pass the IBM Plex Mono Regular TTF path');
  const font=fs.readFileSync(process.argv[2]),dir=path.join(__dirname,'..','media');
- for(let s of specs){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ const prefix=process.argv[3];
+ const selected=prefix?specs.filter(s=>s.id.startsWith(prefix)):specs;
+ if(!selected.length)throw Error('No matching specs: '+prefix);
+ for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
