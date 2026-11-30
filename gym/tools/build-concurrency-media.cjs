@@ -9730,6 +9730,910 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "timer-why",
+    "title": "Ограничиваем ожидание",
+    "alt": "Ограничиваем ожидание: Запускаем таймер на 50 ms; шкала условная. Пример: данные готовы на 20 ms, раньше таймера. При раннем возврате выполняется defer Stop. Другой сценарий: данных нет, выбран таймер.",
+    "frames": [
+      {
+        "timeline": {
+          "now": 0,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 100,
+              "label": "Timeout",
+              "color": 6
+            }
+          ],
+          "left": "in: пуст",
+          "right": "Timer: активен"
+        },
+        "code": "timer := time.NewTimer(timeout)",
+        "note": "Запускаем таймер на 50 ms; шкала условная."
+      },
+      {
+        "timeline": {
+          "now": 40,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 40,
+              "label": "Данные",
+              "color": 5
+            },
+            {
+              "at": 100,
+              "label": "Timeout",
+              "color": 6
+            }
+          ],
+          "left": "in: 7",
+          "right": "Timer: активен"
+        },
+        "code": "case v, ok := <-in:",
+        "note": "Пример: данные готовы на 20 ms, раньше таймера."
+      },
+      {
+        "timeline": {
+          "now": 40,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 40,
+              "label": "Receive",
+              "color": 5
+            },
+            {
+              "at": 100,
+              "label": "Срок",
+              "color": 7
+            }
+          ],
+          "left": "return 7, nil",
+          "right": "Stop таймера"
+        },
+        "code": "return v, nil",
+        "note": "При раннем возврате выполняется defer Stop."
+      },
+      {
+        "timeline": {
+          "now": 100,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 100,
+              "label": "Timeout",
+              "color": 6
+            }
+          ],
+          "left": "in: пуст",
+          "right": "DeadlineExceeded"
+        },
+        "code": "case <-timer.C:",
+        "note": "Другой сценарий: данных нет, выбран таймер."
+      }
+    ]
+  },
+  {
+    "id": "timer-budget",
+    "title": "Неположительный timeout",
+    "alt": "Неположительный timeout: По контракту проверяем бюджет до select. Таймер не создан; значение 7 остаётся во входе. Отрицательная длительность тоже не разрешает чтение.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Вход",
+            "[7]",
+            "данные готовы",
+            5
+          ],
+          [
+            "timeout",
+            "0 ms",
+            "бюджет исчерпан",
+            6
+          ]
+        ],
+        "code": "if timeout <= 0 {",
+        "note": "По контракту проверяем бюджет до select.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Функция",
+            "DeadlineExceeded",
+            "без чтения",
+            6
+          ],
+          [
+            "Вход",
+            "[7]",
+            "не изменился",
+            5
+          ]
+        ],
+        "code": "return 0, context.DeadlineExceeded",
+        "note": "Таймер не создан; значение 7 остаётся во входе.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "timeout",
+            "-1 ms",
+            "тот же контракт",
+            6
+          ],
+          [
+            "Функция",
+            "Возврат",
+            "без коммуникации",
+            5
+          ]
+        ],
+        "code": "// timeout <= 0",
+        "note": "Отрицательная длительность тоже не разрешает чтение.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "timer-timer",
+    "title": "NewTimer и timer.C",
+    "alt": "NewTimer и timer.C: Одноразовый таймер начинает отсчёт. До срока сигнал таймера недоступен. По истечении интервала чтение становится возможным. Повторное чтение без Reset не получает новый сигнал.",
+    "frames": [
+      {
+        "timeline": {
+          "now": 0,
+          "events": [
+            {
+              "at": 0,
+              "label": "NewTimer",
+              "color": 4
+            },
+            {
+              "at": 100,
+              "label": "50 ms",
+              "color": 6
+            }
+          ],
+          "left": "Timer: активен",
+          "right": "C: ещё не готов"
+        },
+        "code": "timer := time.NewTimer(50 * time.Millisecond)",
+        "note": "Одноразовый таймер начинает отсчёт."
+      },
+      {
+        "timeline": {
+          "now": 50,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 100,
+              "label": "50 ms",
+              "color": 6
+            }
+          ],
+          "left": "G: Waiting",
+          "right": "C: не готов"
+        },
+        "code": "case <-timer.C:",
+        "note": "До срока сигнал таймера недоступен."
+      },
+      {
+        "timeline": {
+          "now": 100,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 100,
+              "label": "Сигнал",
+              "color": 5
+            }
+          ],
+          "left": "Timer: истёк",
+          "right": "C: receive готов"
+        },
+        "code": "<-timer.C",
+        "note": "По истечении интервала чтение становится возможным."
+      },
+      {
+        "nodes": [
+          [
+            "Timer",
+            "Одноразовый",
+            "сигнал получен",
+            5
+          ],
+          [
+            "timer.C",
+            "Не закрыт",
+            "новых тиков нет",
+            7
+          ]
+        ],
+        "code": "// timer.C не закрывается",
+        "note": "Повторное чтение без Reset не получает новый сигнал.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "timer-apis",
+    "title": "Sleep, After, Timer, Ticker",
+    "alt": "Sleep, After, Timer, Ticker: Sleep приостанавливает G, а не даёт case для select. After не предоставляет объект для Stop и Reset. Ticker предназначен для повторных сигналов. Для нашего контракта используем NewTimer.",
+    "frames": [
+      {
+        "timeline": {
+          "now": 50,
+          "events": [
+            {
+              "at": 0,
+              "label": "Sleep",
+              "color": 4
+            },
+            {
+              "at": 100,
+              "label": "Возврат",
+              "color": 5
+            }
+          ],
+          "left": "G: ждёт",
+          "right": "Канала нет"
+        },
+        "code": "time.Sleep(d)",
+        "note": "Sleep приостанавливает G, а не даёт case для select."
+      },
+      {
+        "nodes": [
+          [
+            "time.After",
+            "<-chan time.Time",
+            "одноразовый",
+            5
+          ],
+          [
+            "NewTimer",
+            "*time.Timer",
+            "C, Stop, Reset",
+            4
+          ]
+        ],
+        "code": "timer := time.NewTimer(d)",
+        "note": "After не предоставляет объект для Stop и Reset.",
+        "links": []
+      },
+      {
+        "timeline": {
+          "now": 100,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 33,
+              "label": "Тик",
+              "color": 5
+            },
+            {
+              "at": 66,
+              "label": "Тик",
+              "color": 5
+            },
+            {
+              "at": 100,
+              "label": "Тик",
+              "color": 5
+            }
+          ],
+          "left": "Ticker: периодичен",
+          "right": "Тики могут теряться"
+        },
+        "code": "ticker := time.NewTicker(d)",
+        "note": "Ticker предназначен для повторных сигналов."
+      },
+      {
+        "nodes": [
+          [
+            "NewTimer",
+            "Один сигнал",
+            "управляемый",
+            5
+          ],
+          [
+            "AfterFunc",
+            "Callback",
+            "C равен nil",
+            7
+          ]
+        ],
+        "code": "defer timer.Stop()",
+        "note": "Для нашего контракта используем NewTimer.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "timer-stop",
+    "title": "Жизненный цикл Timer",
+    "alt": "Жизненный цикл Timer: Регистрируем остановку сразу после создания. При раннем возврате defer остановит активный таймер. После чтения сигнала таймер уже истёк. Повторное использование требует учёта семантики версии Go.",
+    "frames": [
+      {
+        "timeline": {
+          "now": 0,
+          "events": [
+            {
+              "at": 0,
+              "label": "NewTimer",
+              "color": 4
+            },
+            {
+              "at": 100,
+              "label": "Срок",
+              "color": 6
+            }
+          ],
+          "left": "Timer: активен",
+          "right": "defer Stop"
+        },
+        "code": "defer timer.Stop()",
+        "note": "Регистрируем остановку сразу после создания."
+      },
+      {
+        "timeline": {
+          "now": 40,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 40,
+              "label": "Receive",
+              "color": 5
+            },
+            {
+              "at": 100,
+              "label": "Срок",
+              "color": 7
+            }
+          ],
+          "left": "Данные получены",
+          "right": "Stop: true возможен"
+        },
+        "code": "return v, nil",
+        "note": "При раннем возврате defer остановит активный таймер."
+      },
+      {
+        "timeline": {
+          "now": 100,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 100,
+              "label": "Сигнал",
+              "color": 6
+            }
+          ],
+          "left": "Сигнал получен",
+          "right": "Stop: false"
+        },
+        "code": "defer timer.Stop()",
+        "note": "После чтения сигнала таймер уже истёк."
+      },
+      {
+        "nodes": [
+          [
+            "Timer",
+            "Reset(d)",
+            "новый срок",
+            4
+          ],
+          [
+            "timer.C",
+            "Не закрыт",
+            "Stop не закрывает",
+            7
+          ]
+        ],
+        "code": "// Reset не нужен в этой задаче",
+        "note": "Повторное использование требует учёта семантики версии Go.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "timer-semantics",
+    "title": "Таймеры: Go 1.23",
+    "alt": "Таймеры: Go 1.23: При Stop или Reset старое значение могло сохраниться. После возврата Stop или Reset старый сигнал не читается. Версия toolchain сама по себе не определяет семантику. Новый режим допускает сбор недостижимых таймеров.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Старый режим",
+            "cap(C)=1",
+            "буфер",
+            6
+          ],
+          [
+            "timer.C",
+            "Старый сигнал",
+            "может остаться",
+            6
+          ]
+        ],
+        "code": "// до Go 1.23: buffered C",
+        "note": "При Stop или Reset старое значение могло сохраниться.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Новый режим",
+            "cap(C)=0",
+            "len(C)=0",
+            5
+          ],
+          [
+            "timer.C",
+            "После Stop",
+            "без старого сигнала",
+            5
+          ]
+        ],
+        "code": "// Go 1.23: synchronous C",
+        "note": "После возврата Stop или Reset старый сигнал не читается.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Главный модуль",
+            "go 1.23+",
+            "новый режим",
+            5
+          ],
+          [
+            "GODEBUG",
+            "asynctimerchan=1",
+            "старый режим",
+            6
+          ]
+        ],
+        "code": "// asynctimerchan=0: новый режим",
+        "note": "Версия toolchain сама по себе не определяет семантику.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "GC",
+            "Недостижимый Timer",
+            "может собрать",
+            5
+          ],
+          [
+            "defer Stop",
+            "Явная остановка",
+            "не требование GC",
+            4
+          ]
+        ],
+        "code": "defer timer.Stop()",
+        "note": "Новый режим допускает сбор недостижимых таймеров.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "timer-race",
+    "title": "Две готовые ветки",
+    "alt": "Две готовые ветки: Пример: планировщик задерживает выполнение G. К моменту выбора обе коммуникации возможны. Равномерный псевдослучайный выбор; приоритета нет. Нельзя требовать победы более раннего события.",
+    "frames": [
+      {
+        "timeline": {
+          "now": 0,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 40,
+              "label": "Данные",
+              "color": 5
+            },
+            {
+              "at": 80,
+              "label": "Timeout",
+              "color": 6
+            },
+            {
+              "at": 100,
+              "label": "Select",
+              "color": 4
+            }
+          ],
+          "left": "G ещё не выбрана",
+          "right": "Оба события впереди"
+        },
+        "code": "select {",
+        "note": "Пример: планировщик задерживает выполнение G."
+      },
+      {
+        "timeline": {
+          "now": 100,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 40,
+              "label": "Данные",
+              "color": 5
+            },
+            {
+              "at": 80,
+              "label": "Timeout",
+              "color": 6
+            },
+            {
+              "at": 100,
+              "label": "Select",
+              "color": 4
+            }
+          ],
+          "left": "in: готов",
+          "right": "timer.C: готов"
+        },
+        "code": "// оба case готовы",
+        "note": "К моменту выбора обе коммуникации возможны."
+      },
+      {
+        "nodes": [
+          [
+            "Вариант A",
+            "7, nil",
+            "in прочитан",
+            5
+          ],
+          [
+            "Вариант B",
+            "DeadlineExceeded",
+            "in не прочитан",
+            6
+          ]
+        ],
+        "code": "// один из двух исходов",
+        "note": "Равномерный псевдослучайный выбор; приоритета нет.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "case in",
+            "Первым в коде",
+            "не приоритет",
+            7
+          ],
+          [
+            "case timer.C",
+            "Вторым в коде",
+            "не приоритет",
+            7
+          ]
+        ],
+        "code": "// порядок case не решает исход",
+        "note": "Нельзя требовать победы более раннего события.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "timer-closed",
+    "title": "Закрытый и nil вход",
+    "alt": "Закрытый и nil вход: Реальный ноль остаётся корректным событием. Это отдельная ошибка, не DeadlineExceeded. Nil-вход не готов; положительный таймер завершает ожидание.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "in",
+            "Закрыт: [0]",
+            "данные остались",
+            5
+          ],
+          [
+            "Результат",
+            "0, nil",
+            "ok=true",
+            5
+          ]
+        ],
+        "code": "case v, ok := <-in:",
+        "note": "Реальный ноль остаётся корректным событием.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "in",
+            "Закрыт: []",
+            "буфер исчерпан",
+            6
+          ],
+          [
+            "Результат",
+            "0, ошибка",
+            "ok=false",
+            6
+          ]
+        ],
+        "code": "errors.New(\"event channel closed\")",
+        "note": "Это отдельная ошибка, не DeadlineExceeded.",
+        "links": []
+      },
+      {
+        "timeline": {
+          "now": 100,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 100,
+              "label": "Timeout",
+              "color": 6
+            }
+          ],
+          "left": "in: nil",
+          "right": "DeadlineExceeded"
+        },
+        "code": "case <-timer.C:",
+        "note": "Nil-вход не готов; положительный таймер завершает ожидание."
+      }
+    ]
+  },
+  {
+    "id": "timer-production",
+    "title": "Общий бюджет запроса",
+    "alt": "Общий бюджет запроса: Передаём один контекст всем зависимостям. Не выдаём каждой стадии новый полный timeout. Без протокола отмены возможна утечка горутины. Producer должен сам реагировать на отмену.",
+    "frames": [
+      {
+        "timeline": {
+          "now": 0,
+          "events": [
+            {
+              "at": 0,
+              "label": "HTTP",
+              "color": 4
+            },
+            {
+              "at": 35,
+              "label": "gRPC",
+              "color": 4
+            },
+            {
+              "at": 70,
+              "label": "DB",
+              "color": 4
+            },
+            {
+              "at": 100,
+              "label": "Deadline",
+              "color": 6
+            }
+          ],
+          "left": "ctx: общий",
+          "right": "Бюджет: 100 ms"
+        },
+        "code": "ctx, cancel := context.WithTimeout(parent, budget)",
+        "note": "Передаём один контекст всем зависимостям."
+      },
+      {
+        "timeline": {
+          "now": 70,
+          "events": [
+            {
+              "at": 0,
+              "label": "HTTP",
+              "color": 4
+            },
+            {
+              "at": 35,
+              "label": "gRPC",
+              "color": 4
+            },
+            {
+              "at": 70,
+              "label": "DB",
+              "color": 4
+            },
+            {
+              "at": 100,
+              "label": "Deadline",
+              "color": 6
+            }
+          ],
+          "left": "Уже прошло 70 ms",
+          "right": "Осталось 30 ms"
+        },
+        "code": "repo.Query(ctx)",
+        "note": "Не выдаём каждой стадии новый полный timeout."
+      },
+      {
+        "nodes": [
+          [
+            "Consumer",
+            "Timeout",
+            "прекратил ждать",
+            6
+          ],
+          [
+            "Producer",
+            "send блокируется",
+            "работа не отменена",
+            6
+          ]
+        ],
+        "code": "// локальный Timer не отменяет producer",
+        "note": "Без протокола отмены возможна утечка горутины.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Context",
+            "Done закрыт",
+            "сигнал отмены",
+            6
+          ],
+          [
+            "Producer",
+            "Выходит сам",
+            "кооперативно",
+            5
+          ]
+        ],
+        "code": "case <-ctx.Done(): return",
+        "note": "Producer должен сам реагировать на отмену.",
+        "links": [
+          "arrow"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "timer-practice",
+    "title": "Практика ReceiveBeforeTimeout",
+    "alt": "Практика ReceiveBeforeTimeout: Проверь неположительный бюджет с готовым входом. Реальный ноль должен возвращаться без ошибки. Проверь timeout без требования точного времени возврата. Сохраняем контракт и не используем Sleep в тестах.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "timeout",
+            "<= 0",
+            "без чтения",
+            6
+          ],
+          [
+            "in",
+            "[7]",
+            "остаётся",
+            5
+          ]
+        ],
+        "code": "if timeout <= 0 {",
+        "note": "Проверь неположительный бюджет с готовым входом.",
+        "links": []
+      },
+      {
+        "timeline": {
+          "now": 40,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 40,
+              "label": "Данные",
+              "color": 5
+            },
+            {
+              "at": 100,
+              "label": "Срок",
+              "color": 6
+            }
+          ],
+          "left": "in: 0",
+          "right": "return 0, nil"
+        },
+        "code": "case v, ok := <-in:",
+        "note": "Реальный ноль должен возвращаться без ошибки."
+      },
+      {
+        "timeline": {
+          "now": 100,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 100,
+              "label": "Timeout",
+              "color": 6
+            }
+          ],
+          "left": "in: пуст или nil",
+          "right": "DeadlineExceeded"
+        },
+        "code": "case <-timer.C:",
+        "note": "Проверь timeout без требования точного времени возврата."
+      },
+      {
+        "nodes": [
+          [
+            "Вход",
+            "ok=false",
+            "отдельная ошибка",
+            6
+          ],
+          [
+            "Timer",
+            "defer Stop",
+            "на любом возврате",
+            5
+          ]
+        ],
+        "code": "// один Timer, один select",
+        "note": "Сохраняем контракт и не используем Sleep в тестах.",
+        "links": []
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -9785,7 +10689,23 @@ function raster(font,spec,i){
  text(spec.title,18,29,21,3,500);text((i+1)+'/'+spec.frames.length,535,28,16,7,48,true);
  rect(18,43,564,1,2);
  for(let k=0;k<spec.frames.length;k++)rounded(18+k*32,51,26,4,2,k<=i?4:2);
- if(f.drain){
+ if(f.timeline){
+  const t=f.timeline;
+  rounded(18,65,564,82,8,2);rounded(19,66,562,80,7,1);
+  const x=at=>48+Math.round(at*5.04);
+  line(48,108,552,108,7);
+  if(t.now>0)line(48,108,x(t.now),108,4);
+  for(const ev of t.events){
+   const ex=x(ev.at),col=ev.color;
+   line(ex,101,ex,115,col);rounded(ex-3,105,7,7,3,col);
+   const ew=ev.at===0?100:ev.at===100?100:90,tx=ev.at===0?28:ev.at===100?472:ex-45;
+   text(ev.label,tx,92,14,col,ew,true);
+  }
+  line(x(t.now),117,x(t.now),130,5);
+  text('t='+t.now+'%',Math.max(23,Math.min(487,x(t.now)-45)),141,13,5,90,true);
+  rounded(18,154,274,35,6,1);rounded(307,154,275,35,6,1);
+  text(t.left,25,177,16,3,260,true);text(t.right,314,177,16,3,261,true);
+ }else if(f.drain){
   const d=f.drain;
   for(let k=0;k<2;k++){
    const key=k?'b':'a',ch=d[key],out=k?d.second:d.first,y=65+k*66,active=d.active===key,col=active?5:2;
@@ -9864,5 +10784,5 @@ if(typeof require==='function'&&require.main===module){
  const prefix=process.argv[3];
  const selected=prefix?specs.filter(s=>s.id.startsWith(prefix)):specs;
  if(!selected.length)throw Error('No matching specs: '+prefix);
- for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
