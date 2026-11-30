@@ -8755,6 +8755,981 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "drain-why",
+    "title": "Два независимых потока",
+    "alt": "Два независимых потока: Ожидание a задерживает уже доступное значение b. Select позволяет получить 7 из готового b. Позже a передаёт 1; результаты раздельны.",
+    "frames": [
+      {
+        "drain": {
+          "a": {
+            "state": "Открыт",
+            "cells": [
+              null,
+              null
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              7,
+              null
+            ]
+          },
+          "first": [],
+          "second": [],
+          "active": "b"
+        },
+        "code": "// последовательное чтение из a",
+        "note": "Ожидание a задерживает уже доступное значение b."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Открыт",
+            "cells": [
+              null,
+              null
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              null,
+              null
+            ]
+          },
+          "first": [],
+          "second": [
+            7
+          ],
+          "active": "b"
+        },
+        "code": "case v, ok := <-b:",
+        "note": "Select позволяет получить 7 из готового b."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Открыт",
+            "cells": [
+              null,
+              null
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              null,
+              null
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [
+            7
+          ],
+          "active": "a"
+        },
+        "code": "first = append(first, v)",
+        "note": "Позже a передаёт 1; результаты раздельны."
+      }
+    ]
+  },
+  {
+    "id": "drain-loop",
+    "title": "Цикл for и select",
+    "alt": "Цикл for и select: Оба источника активны; выбирается один готовый case. Одна итерация получает 1 из a. Следующая итерация может выбрать b. При пустых открытых входах G ждёт, не опрашивает CPU.",
+    "frames": [
+      {
+        "drain": {
+          "a": {
+            "state": "Открыт",
+            "cells": [
+              1,
+              2
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              7,
+              8
+            ]
+          },
+          "first": [],
+          "second": [],
+          "active": ""
+        },
+        "code": "for a != nil || b != nil {",
+        "note": "Оба источника активны; выбирается один готовый case."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Открыт",
+            "cells": [
+              2,
+              null
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              7,
+              8
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [],
+          "active": "a"
+        },
+        "code": "first = append(first, v)",
+        "note": "Одна итерация получает 1 из a."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Открыт",
+            "cells": [
+              2,
+              null
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              8,
+              null
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [
+            7
+          ],
+          "active": "b"
+        },
+        "code": "second = append(second, v)",
+        "note": "Следующая итерация может выбрать b."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Открыт",
+            "cells": [
+              null,
+              null
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              null,
+              null
+            ]
+          },
+          "first": [
+            1,
+            2
+          ],
+          "second": [
+            7,
+            8
+          ],
+          "active": ""
+        },
+        "code": "select {",
+        "note": "При пустых открытых входах G ждёт, не опрашивает CPU."
+      }
+    ]
+  },
+  {
+    "id": "drain-closed",
+    "title": "Закрытый канал всегда готов",
+    "alt": "Закрытый канал всегда готов: Исчерпанный a возвращает 0, false. Ошибка: закрытый a остаётся участником select. Та же ветка снова готова; возможен busy loop. Отключение a позволяет ждать открытый b.",
+    "frames": [
+      {
+        "drain": {
+          "a": {
+            "state": "Закрыт",
+            "cells": [
+              null
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              null
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [],
+          "active": "a"
+        },
+        "code": "case v, ok := <-a:",
+        "note": "Исчерпанный a возвращает 0, false."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Закрыт",
+            "cells": [
+              null
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              null
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [],
+          "active": "a"
+        },
+        "code": "if !ok { continue }",
+        "note": "Ошибка: закрытый a остаётся участником select."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Закрыт",
+            "cells": [
+              null
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              null
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [],
+          "active": "a"
+        },
+        "code": "// следующая итерация",
+        "note": "Та же ветка снова готова; возможен busy loop."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "nil",
+            "cells": []
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              null
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [],
+          "active": ""
+        },
+        "code": "a = nil",
+        "note": "Отключение a позволяет ждать открытый b."
+      }
+    ]
+  },
+  {
+    "id": "drain-nil",
+    "title": "Nil отключает ветку select",
+    "alt": "Nil отключает ветку select: Допустимый выбор: a исчерпан, ok=false. Локальная переменная a больше не участвует. Оставшийся источник продолжает обслуживаться. После исчерпания b отключаем и его.",
+    "frames": [
+      {
+        "drain": {
+          "a": {
+            "state": "Закрыт",
+            "cells": [
+              null
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              7
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [],
+          "active": "a"
+        },
+        "code": "case v, ok := <-a:",
+        "note": "Допустимый выбор: a исчерпан, ok=false."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "nil",
+            "cells": []
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              7
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [],
+          "active": ""
+        },
+        "code": "a = nil; continue",
+        "note": "Локальная переменная a больше не участвует."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "nil",
+            "cells": []
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              null
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [
+            7
+          ],
+          "active": "b"
+        },
+        "code": "second = append(second, v)",
+        "note": "Оставшийся источник продолжает обслуживаться."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "nil",
+            "cells": []
+          },
+          "b": {
+            "state": "nil",
+            "cells": []
+          },
+          "first": [
+            1
+          ],
+          "second": [
+            7
+          ],
+          "active": ""
+        },
+        "code": "return first, second",
+        "note": "После исчерпания b отключаем и его."
+      }
+    ]
+  },
+  {
+    "id": "drain-local",
+    "title": "Close и локальная переменная",
+    "alt": "Close и локальная переменная: Обе переменные указывают на один объект. Присваивание не меняет объект и переменную ch. Close меняет объект; receive-only a закрыть нельзя.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Вызывающий",
+            "ch",
+            "ссылка на канал",
+            4
+          ],
+          [
+            "Объект",
+            "hchan",
+            "открыт",
+            5
+          ],
+          [
+            "Параметр",
+            "a",
+            "копия ссылки",
+            4
+          ]
+        ],
+        "code": "disable(ch)",
+        "note": "Обе переменные указывают на один объект.",
+        "links": [
+          "arrow",
+          "bi"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "Вызывающий",
+            "ch",
+            "ссылка сохранена",
+            5
+          ],
+          [
+            "Объект",
+            "hchan",
+            "открыт",
+            5
+          ],
+          [
+            "Параметр",
+            "nil",
+            "локально",
+            7
+          ]
+        ],
+        "code": "a = nil",
+        "note": "Присваивание не меняет объект и переменную ch.",
+        "links": [
+          "arrow",
+          "none"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "Владелец",
+            "close(ch)",
+            "закрывает объект",
+            4
+          ],
+          [
+            "Объект",
+            "hchan",
+            "закрыт",
+            6
+          ],
+          [
+            "Параметр",
+            "nil",
+            "не меняется",
+            7
+          ]
+        ],
+        "code": "close(ch)",
+        "note": "Close меняет объект; receive-only a закрыть нельзя.",
+        "links": [
+          "arrow",
+          "none"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "drain-buffer",
+    "title": "Дочитываем закрытый буфер",
+    "alt": "Дочитываем закрытый буфер: Закрытие сохраняет оба значения в буфере. Получили 1 с ok=true; ноль ещё в канале. Получили настоящий ноль с ok=true. Следующее чтение: 0,false; не добавляем этот ноль.",
+    "frames": [
+      {
+        "drain": {
+          "a": {
+            "state": "Закрыт",
+            "cells": [
+              1,
+              0
+            ]
+          },
+          "b": {
+            "state": "nil",
+            "cells": []
+          },
+          "first": [],
+          "second": [],
+          "active": "a"
+        },
+        "code": "close(a)",
+        "note": "Закрытие сохраняет оба значения в буфере."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Закрыт",
+            "cells": [
+              0,
+              null
+            ]
+          },
+          "b": {
+            "state": "nil",
+            "cells": []
+          },
+          "first": [
+            1
+          ],
+          "second": [],
+          "active": "a"
+        },
+        "code": "first = append(first, v)",
+        "note": "Получили 1 с ok=true; ноль ещё в канале."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Закрыт",
+            "cells": [
+              null,
+              null
+            ]
+          },
+          "b": {
+            "state": "nil",
+            "cells": []
+          },
+          "first": [
+            1,
+            0
+          ],
+          "second": [],
+          "active": "a"
+        },
+        "code": "first = append(first, v)",
+        "note": "Получили настоящий ноль с ok=true."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "nil",
+            "cells": []
+          },
+          "b": {
+            "state": "nil",
+            "cells": []
+          },
+          "first": [
+            1,
+            0
+          ],
+          "second": [],
+          "active": ""
+        },
+        "code": "a = nil; continue",
+        "note": "Следующее чтение: 0,false; не добавляем этот ноль."
+      }
+    ]
+  },
+  {
+    "id": "drain-order",
+    "title": "Порядок внутри каждого потока",
+    "alt": "Порядок внутри каждого потока: Два независимых результата, оба non-nil. В этом сценарии первым выбран b. Затем выбран a; срезы не смешиваются. Внутри каждого источника порядок сохранён.",
+    "frames": [
+      {
+        "drain": {
+          "a": {
+            "state": "Открыт",
+            "cells": [
+              1,
+              2
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              7,
+              8
+            ]
+          },
+          "first": [],
+          "second": [],
+          "active": ""
+        },
+        "code": "first, second := make([]int, 0), make([]int, 0)",
+        "note": "Два независимых результата, оба non-nil."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Открыт",
+            "cells": [
+              1,
+              2
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              8,
+              null
+            ]
+          },
+          "first": [],
+          "second": [
+            7
+          ],
+          "active": "b"
+        },
+        "code": "second = append(second, v)",
+        "note": "В этом сценарии первым выбран b."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Открыт",
+            "cells": [
+              2,
+              null
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              8,
+              null
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [
+            7
+          ],
+          "active": "a"
+        },
+        "code": "first = append(first, v)",
+        "note": "Затем выбран a; срезы не смешиваются."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Закрыт",
+            "cells": [
+              null,
+              null
+            ]
+          },
+          "b": {
+            "state": "Закрыт",
+            "cells": [
+              null,
+              null
+            ]
+          },
+          "first": [
+            1,
+            2
+          ],
+          "second": [
+            7,
+            8
+          ],
+          "active": ""
+        },
+        "code": "// после остальных receive",
+        "note": "Внутри каждого источника порядок сохранён."
+      }
+    ]
+  },
+  {
+    "id": "drain-exit",
+    "title": "Условие завершения цикла",
+    "alt": "Условие завершения цикла: OR сохраняет цикл, пока хотя бы один вход активен. AND ошибочно потерял бы оставшиеся данные. Последний источник исчерпан. Оба nil: условие false; select больше не вызывается.",
+    "frames": [
+      {
+        "drain": {
+          "a": {
+            "state": "nil",
+            "cells": []
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              7,
+              8
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [],
+          "active": ""
+        },
+        "code": "for a != nil || b != nil {",
+        "note": "OR сохраняет цикл, пока хотя бы один вход активен."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "nil",
+            "cells": []
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              8,
+              null
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [
+            7
+          ],
+          "active": "b"
+        },
+        "code": "second = append(second, v)",
+        "note": "AND ошибочно потерял бы оставшиеся данные."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "nil",
+            "cells": []
+          },
+          "b": {
+            "state": "Закрыт",
+            "cells": [
+              null,
+              null
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [
+            7,
+            8
+          ],
+          "active": "b"
+        },
+        "code": "// ok=false при следующем receive",
+        "note": "Последний источник исчерпан."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "nil",
+            "cells": []
+          },
+          "b": {
+            "state": "nil",
+            "cells": []
+          },
+          "first": [
+            1
+          ],
+          "second": [
+            7,
+            8
+          ],
+          "active": ""
+        },
+        "code": "return first, second",
+        "note": "Оба nil: условие false; select больше не вызывается."
+      }
+    ]
+  },
+  {
+    "id": "drain-production",
+    "title": "Конечные потоки и отмена",
+    "alt": "Конечные потоки и отмена: Учебный контракт: оба источника конечны. Для бесконечного потока такой сбор непригоден. Production: ограничиваем память и поддерживаем отмену. Политика выхода или полного drain должна быть явной.",
+    "frames": [
+      {
+        "drain": {
+          "a": {
+            "state": "Открыт",
+            "cells": [
+              1,
+              2
+            ]
+          },
+          "b": {
+            "state": "Открыт",
+            "cells": [
+              7,
+              8
+            ]
+          },
+          "first": [],
+          "second": [],
+          "active": ""
+        },
+        "code": "DrainTwoSources(a, b)",
+        "note": "Учебный контракт: оба источника конечны."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "Новые события",
+            "бесконечный поток",
+            4
+          ],
+          [
+            "Срезы",
+            "Растут",
+            "память не ограничена",
+            6
+          ]
+        ],
+        "code": "// append без лимита",
+        "note": "Для бесконечного потока такой сбор непригоден.",
+        "links": [
+          "arrow"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "Вход",
+            "Событие",
+            "готово",
+            5
+          ],
+          [
+            "Consumer",
+            "handle(v)",
+            "обработка по мере чтения",
+            4
+          ],
+          [
+            "Context",
+            "Done()",
+            "отмена",
+            6
+          ]
+        ],
+        "code": "select { /* receive; ctx.Done */ }",
+        "note": "Production: ограничиваем память и поддерживаем отмену.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Контекст",
+            "Отменён",
+            "Done готов",
+            6
+          ],
+          [
+            "Consumer",
+            "Выход",
+            "если выбран Done",
+            5
+          ]
+        ],
+        "code": "case <-ctx.Done(): return ctx.Err()",
+        "note": "Политика выхода или полного drain должна быть явной.",
+        "links": [
+          "arrow"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "drain-practice",
+    "title": "Практика: DrainTwoSources",
+    "alt": "Практика: DrainTwoSources: Проверь реальные нули, повторы и порядок. Каждый результат пополняется своей веткой. После всех чтений и двух ok=false: оба входа nil. Возвращаем два пустых non-nil среза.",
+    "frames": [
+      {
+        "drain": {
+          "a": {
+            "state": "Закрыт",
+            "cells": [
+              1,
+              0
+            ]
+          },
+          "b": {
+            "state": "Закрыт",
+            "cells": [
+              7,
+              7
+            ]
+          },
+          "first": [],
+          "second": [],
+          "active": ""
+        },
+        "code": "// входы закрыты, буферы заполнены",
+        "note": "Проверь реальные нули, повторы и порядок."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "Закрыт",
+            "cells": [
+              0,
+              null
+            ]
+          },
+          "b": {
+            "state": "Закрыт",
+            "cells": [
+              7,
+              null
+            ]
+          },
+          "first": [
+            1
+          ],
+          "second": [
+            7
+          ],
+          "active": ""
+        },
+        "code": "// после двух успешных receive",
+        "note": "Каждый результат пополняется своей веткой."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "nil",
+            "cells": []
+          },
+          "b": {
+            "state": "nil",
+            "cells": []
+          },
+          "first": [
+            1,
+            0
+          ],
+          "second": [
+            7,
+            7
+          ],
+          "active": ""
+        },
+        "code": "return first, second",
+        "note": "После всех чтений и двух ok=false: оба входа nil."
+      },
+      {
+        "drain": {
+          "a": {
+            "state": "nil",
+            "cells": []
+          },
+          "b": {
+            "state": "nil",
+            "cells": []
+          },
+          "first": [],
+          "second": [],
+          "active": ""
+        },
+        "code": "// отдельный тест: оба входа nil",
+        "note": "Возвращаем два пустых non-nil среза."
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -8810,7 +9785,23 @@ function raster(font,spec,i){
  text(spec.title,18,29,21,3,500);text((i+1)+'/'+spec.frames.length,535,28,16,7,48,true);
  rect(18,43,564,1,2);
  for(let k=0;k<spec.frames.length;k++)rounded(18+k*32,51,26,4,2,k<=i?4:2);
- if(f.channel){
+ if(f.drain){
+  const d=f.drain;
+  for(let k=0;k<2;k++){
+   const key=k?'b':'a',ch=d[key],out=k?d.second:d.first,y=65+k*66,active=d.active===key,col=active?5:2;
+   rounded(18,y,274,61,7,col);rounded(19,y+1,272,59,6,1);
+   text(key+' : '+ch.state,27,y+16,15,ch.state==='Закрыт'?6:ch.state==='nil'?7:4,250);
+   if(ch.cells.length){
+    for(let j=0;j<ch.cells.length;j++){const x=27+j*46,v=ch.cells[j];rounded(x,y+23,40,30,5,active&&j===0?5:2);rounded(x+1,y+24,38,28,4,v===null?0:8);text(v===null?'_':String(v),x+2,y+44,19,v===null?7:3,36,true)}
+    text('len='+ch.cells.filter(v=>v!==null).length+' cap='+ch.cells.length,130,y+44,14,7,150);
+   }else{text('case отключён',27,y+44,16,7,250)}
+   if(active){line(298,y+34,323,y+34,5);line(316,y+28,323,y+34,5);line(316,y+40,323,y+34,5)}
+   rounded(330,y,252,61,7,col);rounded(331,y+1,250,59,6,1);
+   text(k?'second':'first',340,y+16,15,4,230);
+   if(!out.length)text('[] (non-nil)',340,y+44,16,7,230);
+   for(let j=0;j<out.length;j++){const x=340+j*43;rounded(x,y+23,37,30,5,active&&j===out.length-1?5:2);rounded(x+1,y+24,35,28,4,8);text(String(out[j]),x+2,y+44,19,3,33,true)}
+  }
+ }else if(f.channel){
   const c=f.channel,cap=c.cells.length,len=c.cells.filter(v=>v!==null).length;
   rounded(18,73,310,116,11,2);rounded(19,74,308,114,10,1);
   text('Канал in: '+c.state,29,97,17,c.state==='Закрыт'?6:4,288);
@@ -8873,5 +9864,5 @@ if(typeof require==='function'&&require.main===module){
  const prefix=process.argv[3];
  const selected=prefix?specs.filter(s=>s.id.startsWith(prefix)):specs;
  if(!selected.length)throw Error('No matching specs: '+prefix);
- for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
