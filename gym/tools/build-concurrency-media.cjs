@@ -4988,6 +4988,708 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "receive-why",
+    "title": "Зачем различать значение и состояние канала",
+    "alt": "Зачем различать значение и состояние канала: Одного числа недостаточно для различения. Флаг true подтверждает получение значения. Тот же ноль, но другой статус.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Producer",
+            "0",
+            "валидное событие",
+            4
+          ],
+          [
+            "Consumer",
+            "value = 0",
+            "нужен статус",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "value := <-in",
+        "note": "Одного числа недостаточно для различения."
+      },
+      {
+        "nodes": [
+          [
+            "in",
+            "[0]",
+            "есть данные",
+            4
+          ],
+          [
+            "Consumer",
+            "0, true",
+            "реальное событие",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "value, ok := <-in",
+        "note": "Флаг true подтверждает получение значения."
+      },
+      {
+        "nodes": [
+          [
+            "in",
+            "Закрыт и пуст",
+            "нет данных",
+            7
+          ],
+          [
+            "Consumer",
+            "0, false",
+            "конец потока",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "value, ok = <-in",
+        "note": "Тот же ноль, но другой статус."
+      }
+    ]
+  },
+  {
+    "id": "receive-operator",
+    "title": "Оператор receive: одна операция",
+    "alt": "Оператор receive: одна операция: Однозначная форма получает 8. Два результата не означают два чтения. Повторное чтение может заблокироваться.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "in",
+            "[8, 9]",
+            "два значения",
+            4
+          ],
+          [
+            "Consumer",
+            "<-in",
+            "одно чтение",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "v := <-in",
+        "note": "Однозначная форма получает 8."
+      },
+      {
+        "nodes": [
+          [
+            "in",
+            "[9]",
+            "одно значение",
+            4
+          ],
+          [
+            "Consumer",
+            "9, true",
+            "одно чтение",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "v, ok := <-in",
+        "note": "Два результата не означают два чтения."
+      },
+      {
+        "nodes": [
+          [
+            "in",
+            "Пустой",
+            "если открыт — ждём",
+            7
+          ],
+          [
+            "Consumer",
+            "Следующий receive",
+            "отдельная операция",
+            6
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "// Не читай второй раз для ok",
+        "note": "Повторное чтение может заблокироваться."
+      }
+    ]
+  },
+  {
+    "id": "receive-zero",
+    "title": "Zero value для разных типов Go",
+    "alt": "Zero value для разных типов Go: Числовой zero value равен нулю. Для string возвращается пустая строка. Даже nil не заменяет флаг ok.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "chan int",
+            "0",
+            "zero value",
+            4
+          ],
+          [
+            "Receive",
+            "0, false",
+            "если закрыт и пуст",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "v, ok := <-ints",
+        "note": "Числовой zero value равен нулю."
+      },
+      {
+        "nodes": [
+          [
+            "chan string",
+            "Пустая строка",
+            "zero value",
+            4
+          ],
+          [
+            "Receive",
+            "\"\", false",
+            "если закрыт и пуст",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "s, ok := <-strings",
+        "note": "Для string возвращается пустая строка."
+      },
+      {
+        "nodes": [
+          [
+            "chan *int",
+            "nil",
+            "может быть отправлен",
+            4
+          ],
+          [
+            "Receive",
+            "nil, true",
+            "реальное значение",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "p, ok := <-pointers",
+        "note": "Даже nil не заменяет флаг ok."
+      }
+    ]
+  },
+  {
+    "id": "receive-comma",
+    "title": "Comma-ok: точная семантика",
+    "alt": "Comma-ok: точная семантика: Ноль успешно получен. True не означает, что канал открыт. False означает конец потока.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "in",
+            "[0]",
+            "открытый буфер",
+            4
+          ],
+          [
+            "Consumer",
+            "0, true",
+            "получено",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "value, ok := <-in",
+        "note": "Ноль успешно получен."
+      },
+      {
+        "nodes": [
+          [
+            "in",
+            "[8]",
+            "закрытый буфер",
+            4
+          ],
+          [
+            "Consumer",
+            "8, true",
+            "получено",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "value, ok = <-in",
+        "note": "True не означает, что канал открыт."
+      },
+      {
+        "nodes": [
+          [
+            "in",
+            "Закрыт и пуст",
+            "исчерпан",
+            7
+          ],
+          [
+            "Consumer",
+            "0, false",
+            "нет значения",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "value, ok = <-in",
+        "note": "False означает конец потока."
+      }
+    ]
+  },
+  {
+    "id": "receive-drain",
+    "title": "Закрытый канал с накопленными данными",
+    "alt": "Закрытый канал с накопленными данными: Закрытие сохранило оба элемента. Получаем второе накопленное значение. Теперь канал исчерпан.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "ch",
+            "[0, 8]",
+            "закрыт, len=2",
+            4
+          ],
+          [
+            "Consumer",
+            "0, true",
+            "первый вызов",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "ReceiveValue(ch)",
+        "note": "Закрытие сохранило оба элемента."
+      },
+      {
+        "nodes": [
+          [
+            "ch",
+            "[8]",
+            "закрыт, len=1",
+            4
+          ],
+          [
+            "Consumer",
+            "8, true",
+            "второй вызов",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "ReceiveValue(ch)",
+        "note": "Получаем второе накопленное значение."
+      },
+      {
+        "nodes": [
+          [
+            "ch",
+            "[ ]",
+            "закрыт, len=0",
+            7
+          ],
+          [
+            "Consumer",
+            "0, false",
+            "третий вызов",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "ReceiveValue(ch)",
+        "note": "Теперь канал исчерпан."
+      }
+    ]
+  },
+  {
+    "id": "receive-repeat",
+    "title": "Повторное чтение после закрытия",
+    "alt": "Повторное чтение после закрытия: Чтение не блокируется. Следующие чтения дают тот же статус. Не превращай закрытие в бесконечный цикл.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "in",
+            "Закрыт и пуст",
+            "готов к чтению",
+            7
+          ],
+          [
+            "Consumer",
+            "0, false",
+            "первое чтение",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "v, ok := <-in",
+        "note": "Чтение не блокируется."
+      },
+      {
+        "nodes": [
+          [
+            "in",
+            "Закрыт и пуст",
+            "состояние прежнее",
+            7
+          ],
+          [
+            "Consumer",
+            "0, false",
+            "повторное чтение",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "v, ok = <-in",
+        "note": "Следующие чтения дают тот же статус."
+      },
+      {
+        "nodes": [
+          [
+            "Цикл",
+            "if !ok",
+            "выход",
+            5
+          ],
+          [
+            "Consumer",
+            "Завершён",
+            "нет лишних чтений",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "if !ok { break }",
+        "note": "Не превращай закрытие в бесконечный цикл."
+      }
+    ]
+  },
+  {
+    "id": "receive-blocking",
+    "title": "Открытый пустой и nil-канал",
+    "alt": "Открытый пустой и nil-канал: Отсутствие данных ещё не означает конец. Nil отличается от открытого канала. Только закрытый исчерпанный канал даёт false.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "in",
+            "Открыт, пуст",
+            "может появиться send",
+            4
+          ],
+          [
+            "Consumer",
+            "Waiting",
+            "ждёт send или close",
+            6
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "value, ok := <-in",
+        "note": "Отсутствие данных ещё не означает конец."
+      },
+      {
+        "nodes": [
+          [
+            "in",
+            "nil",
+            "нет объекта канала",
+            7
+          ],
+          [
+            "Consumer",
+            "Waiting",
+            "не разблокируется сам",
+            6
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "var in <-chan int",
+        "note": "Nil отличается от открытого канала."
+      },
+      {
+        "nodes": [
+          [
+            "in",
+            "Закрыт, пуст",
+            "готов к чтению",
+            7
+          ],
+          [
+            "Consumer",
+            "0, false",
+            "сразу",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "value, ok := <-in",
+        "note": "Только закрытый исчерпанный канал даёт false."
+      }
+    ]
+  },
+  {
+    "id": "receive-runtime",
+    "title": "Под капотом: receive и hchan",
+    "alt": "Под капотом: receive и hchan: Нет готовых данных или отправителя. Закрытие не отменяет накопленные значения. Runtime различает пустоту и закрытие.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "hchan",
+            "closed=0",
+            "qcount=0",
+            4
+          ],
+          [
+            "Consumer",
+            "recvq",
+            "ожидает",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// chanrecv: ожидание",
+        "note": "Нет готовых данных или отправителя."
+      },
+      {
+        "nodes": [
+          [
+            "hchan",
+            "closed=1",
+            "qcount > 0",
+            4
+          ],
+          [
+            "Consumer",
+            "Данные, true",
+            "чтение буфера",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// chanrecv: данные",
+        "note": "Закрытие не отменяет накопленные значения."
+      },
+      {
+        "nodes": [
+          [
+            "hchan",
+            "closed=1",
+            "qcount=0",
+            7
+          ],
+          [
+            "Consumer",
+            "Zero, false",
+            "конец потока",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// chanrecv: конец",
+        "note": "Runtime различает пустоту и закрытие."
+      }
+    ]
+  },
+  {
+    "id": "receive-production",
+    "title": "Production: len, select и закрытый источник",
+    "alt": "Production: len, select и закрытый источник: Снимок длины не заменяет receive. Готовность операции не означает наличие данных. Для всех отключённых case нужна политика выхода.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "in",
+            "len=0",
+            "открыт или закрыт?",
+            6
+          ],
+          [
+            "Consumer",
+            "Проверка len",
+            "не даёт ответа",
+            6
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "// len не определяет close",
+        "note": "Снимок длины не заменяет receive."
+      },
+      {
+        "nodes": [
+          [
+            "select",
+            "case <-in",
+            "закрытый канал готов",
+            4
+          ],
+          [
+            "Consumer",
+            "ok=false",
+            "нужна реакция",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "case v, ok := <-in:",
+        "note": "Готовность операции не означает наличие данных."
+      },
+      {
+        "nodes": [
+          [
+            "Локальный in",
+            "nil",
+            "case отключён",
+            5
+          ],
+          [
+            "select",
+            "Другие case",
+            "могут работать",
+            5
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "if !ok { in = nil }",
+        "note": "Для всех отключённых case нужна политика выхода."
+      }
+    ]
+  },
+  {
+    "id": "receive-practice",
+    "title": "Самостоятельная практика: ReceiveValue",
+    "alt": "Самостоятельная практика: ReceiveValue: Не пропускай нулевое значение. Функция возвращает ровно один результат чтения. Запусти Guided Coding и тесты.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "in",
+            "[0, 8]",
+            "данные готовы",
+            4
+          ],
+          [
+            "Consumer",
+            "Один receive",
+            "не проверяет len",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// Получи value и ok",
+        "note": "Не пропускай нулевое значение."
+      },
+      {
+        "nodes": [
+          [
+            "Consumer",
+            "0, true",
+            "первый результат",
+            5
+          ],
+          [
+            "in",
+            "[8]",
+            "не читаем повторно",
+            4
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "return value, ok",
+        "note": "Функция возвращает ровно один результат чтения."
+      },
+      {
+        "nodes": [
+          [
+            "in",
+            "Закрыт и пуст",
+            "другой вызов",
+            7
+          ],
+          [
+            "Consumer",
+            "0, false",
+            "конец потока",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// Проверь оба сценария",
+        "note": "Запусти Guided Coding и тесты."
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -5076,5 +5778,5 @@ if(typeof require==='function'&&require.main===module){
  const fs=require('node:fs'),path=require('node:path');
  if(!process.argv[2])throw Error('Pass the IBM Plex Mono Regular TTF path');
  const font=fs.readFileSync(process.argv[2]),dir=path.join(__dirname,'..','media');
- for(let s of specs){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of specs){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
