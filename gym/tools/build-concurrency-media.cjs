@@ -7199,6 +7199,822 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "try-send-why",
+    "title": "Зачем нужен TrySendEvent",
+    "alt": "Зачем нужен TrySendEvent: Обычная отправка ждёт свободного места. Неблокирующая попытка не ждёт будущего места. Для необязательной метрики учитываем отказ.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "HTTP handler",
+            "Метрика 8",
+            "готов к отправке",
+            4
+          ],
+          [
+            "Очередь",
+            "[7, 6]",
+            "len=2, cap=2",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "out <- 8",
+        "note": "Обычная отправка ждёт свободного места."
+      },
+      {
+        "nodes": [
+          [
+            "HTTP handler",
+            "TrySendEvent",
+            "одна попытка",
+            4
+          ],
+          [
+            "Очередь",
+            "[7, 6]",
+            "места нет",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "TrySendEvent(out, 8)",
+        "note": "Неблокирующая попытка не ждёт будущего места."
+      },
+      {
+        "nodes": [
+          [
+            "HTTP handler",
+            "false",
+            "продолжает запрос",
+            5
+          ],
+          [
+            "Очередь",
+            "[7, 6]",
+            "не изменилась",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "dropped.Add(1)",
+        "note": "Для необязательной метрики учитываем отказ."
+      }
+    ]
+  },
+  {
+    "id": "try-send-default",
+    "title": "Select с default",
+    "alt": "Select с default: Если отправка готова, default не конкурирует. Первая попытка реально передала значение. Следующая попытка возвращает false; 9 не записано.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Канал out",
+            "[7]",
+            "len=1, cap=2",
+            5
+          ],
+          [
+            "select",
+            "send готов",
+            "default не выбран",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "case out <- value:",
+        "note": "Если отправка готова, default не конкурирует."
+      },
+      {
+        "nodes": [
+          [
+            "Канал out",
+            "[7, 8]",
+            "len=2, cap=2",
+            6
+          ],
+          [
+            "Результат",
+            "true",
+            "8 отправлено",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "return true",
+        "note": "Первая попытка реально передала значение."
+      },
+      {
+        "nodes": [
+          [
+            "Канал out",
+            "[7, 8]",
+            "места нет",
+            6
+          ],
+          [
+            "select",
+            "default",
+            "send не готов",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "default: return false",
+        "note": "Следующая попытка возвращает false; 9 не записано."
+      }
+    ]
+  },
+  {
+    "id": "try-send-buffer",
+    "title": "Свободное место в буфере",
+    "alt": "Свободное место в буфере: В буфере есть одно свободное место. Успешный send заполняет вторую ячейку. Без чтения другой горутиной места нет. Отказ не вытесняет старые значения.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Буфер out",
+            "[7, _]",
+            "len=1, cap=2",
+            5
+          ],
+          [
+            "Sender",
+            "value=8",
+            "одна попытка",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "TrySendEvent(out, 8)",
+        "note": "В буфере есть одно свободное место."
+      },
+      {
+        "nodes": [
+          [
+            "Буфер out",
+            "[7, 8]",
+            "len=2, cap=2",
+            6
+          ],
+          [
+            "Sender",
+            "true",
+            "8 записано",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "case out <- value:",
+        "note": "Успешный send заполняет вторую ячейку."
+      },
+      {
+        "nodes": [
+          [
+            "Буфер out",
+            "[7, 8]",
+            "полон",
+            6
+          ],
+          [
+            "Sender",
+            "value=9",
+            "нет получателя",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "TrySendEvent(out, 9)",
+        "note": "Без чтения другой горутиной места нет."
+      },
+      {
+        "nodes": [
+          [
+            "Буфер out",
+            "[7, 8]",
+            "без изменений",
+            7
+          ],
+          [
+            "Sender",
+            "false",
+            "9 не записано",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "default: return false",
+        "note": "Отказ не вытесняет старые значения."
+      }
+    ]
+  },
+  {
+    "id": "try-send-unbuffered",
+    "title": "Встреча sender и receiver",
+    "alt": "Встреча sender и receiver: Небуферизованный канал не хранит значения. Запуск горутины не гарантирует готовность чтения. Встречное чтение позволяет передать значение. Один возможный сценарий; буфер не используется.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Канал out",
+            "cap=0",
+            "нет получателя",
+            7
+          ],
+          [
+            "Sender",
+            "false",
+            "8 не передано",
+            6
+          ]
+        ],
+        "links": [],
+        "code": "TrySendEvent(out, 8)",
+        "note": "Небуферизованный канал не хранит значения."
+      },
+      {
+        "nodes": [
+          [
+            "G2",
+            "Runnable",
+            "ещё не читает",
+            6
+          ],
+          [
+            "Sender",
+            "false возможен",
+            "receive не готов",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "go func() { <-out }()",
+        "note": "Запуск горутины не гарантирует готовность чтения."
+      },
+      {
+        "nodes": [
+          [
+            "Sender",
+            "value=8",
+            "send готов",
+            4
+          ],
+          [
+            "G2",
+            "Waiting",
+            "ожидает receive",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "case out <- value:",
+        "note": "Встречное чтение позволяет передать значение."
+      },
+      {
+        "nodes": [
+          [
+            "Sender",
+            "true",
+            "send выполнен",
+            5
+          ],
+          [
+            "G2",
+            "8",
+            "значение получено",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "return true",
+        "note": "Один возможный сценарий; буфер не используется."
+      }
+    ]
+  },
+  {
+    "id": "try-send-len",
+    "title": "Почему len не резервирует место",
+    "alt": "Почему len не резервирует место: G1 увидела место, но не зарезервировала его. Другая горутина заполнила буфер. Проверка была true, но отправка блокируется. Альтернатива: select проверяет саму коммуникацию.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "G1",
+            "len=1, cap=2",
+            "проверка true",
+            4
+          ],
+          [
+            "Буфер",
+            "[7, _]",
+            "одно место",
+            5
+          ],
+          [
+            "G2",
+            "value=8",
+            "готов к send",
+            6
+          ]
+        ],
+        "links": [],
+        "code": "if len(out) < cap(out) {",
+        "note": "G1 увидела место, но не зарезервировала его."
+      },
+      {
+        "nodes": [
+          [
+            "G1",
+            "Пауза",
+            "до send",
+            7
+          ],
+          [
+            "Буфер",
+            "[7, 8]",
+            "место занято",
+            6
+          ],
+          [
+            "G2",
+            "Отправила 8",
+            "send завершён",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// G2: out <- 8",
+        "note": "Другая горутина заполнила буфер."
+      },
+      {
+        "nodes": [
+          [
+            "G1",
+            "Waiting",
+            "обычный send",
+            6
+          ],
+          [
+            "Буфер",
+            "[7, 8]",
+            "полон",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "out <- 9",
+        "note": "Проверка была true, но отправка блокируется."
+      },
+      {
+        "nodes": [
+          [
+            "G1",
+            "false",
+            "без ожидания места",
+            5
+          ],
+          [
+            "Буфер",
+            "[7, 8]",
+            "полон",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "TrySendEvent(out, 9)",
+        "note": "Альтернатива: select проверяет саму коммуникацию."
+      }
+    ]
+  },
+  {
+    "id": "try-send-nil",
+    "title": "Nil-канал отключает send",
+    "alt": "Nil-канал отключает send: Обычная отправка в nil блокируется навсегда. Вариант с default не ждёт готовности nil. Nil допустим по контракту TrySendEvent.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "out",
+            "nil",
+            "канал не создан",
+            7
+          ],
+          [
+            "G",
+            "Waiting",
+            "обычный send",
+            6
+          ]
+        ],
+        "links": [],
+        "code": "out <- 8",
+        "note": "Обычная отправка в nil блокируется навсегда."
+      },
+      {
+        "nodes": [
+          [
+            "out",
+            "nil",
+            "case не готов",
+            7
+          ],
+          [
+            "select",
+            "default",
+            "выбран сразу",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "select {",
+        "note": "Вариант с default не ждёт готовности nil."
+      },
+      {
+        "nodes": [
+          [
+            "out",
+            "nil",
+            "без изменений",
+            7
+          ],
+          [
+            "Результат",
+            "false",
+            "panic нет",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "default: return false",
+        "note": "Nil допустим по контракту TrySendEvent."
+      }
+    ]
+  },
+  {
+    "id": "try-send-closed",
+    "title": "Default не защищает от panic",
+    "alt": "Default не защищает от panic: Закрытие завершает поток отправок. Отправка в закрытый канал вызывает panic. Закрытый выход и конкурентное закрытие запрещены. Правильный жизненный цикл исключает поздний send.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Владелец",
+            "close(out)",
+            "закрывает канал",
+            4
+          ],
+          [
+            "out",
+            "Закрыт",
+            "буфер пуст",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "close(out)",
+        "note": "Закрытие завершает поток отправок."
+      },
+      {
+        "nodes": [
+          [
+            "out",
+            "Закрыт",
+            "send запрещён",
+            6
+          ],
+          [
+            "select",
+            "case send",
+            "default не спасает",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "case out <- value:",
+        "note": "Отправка в закрытый канал вызывает panic."
+      },
+      {
+        "nodes": [
+          [
+            "G",
+            "panic",
+            "send on closed channel",
+            6
+          ],
+          [
+            "Контракт",
+            "Нарушен",
+            "не обычный отказ",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "TrySendEvent(out, 8)",
+        "note": "Закрытый выход и конкурентное закрытие запрещены."
+      },
+      {
+        "nodes": [
+          [
+            "Senders",
+            "Завершены",
+            "Wait вернулся",
+            5
+          ],
+          [
+            "Владелец",
+            "close(out)",
+            "после отправителей",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "wg.Wait(); close(out)",
+        "note": "Правильный жизненный цикл исключает поздний send."
+      }
+    ]
+  },
+  {
+    "id": "try-send-runtime",
+    "title": "Runtime: неблокирующий send",
+    "alt": "Runtime: неблокирующий send: Оптимизированный путь с block=false. Возможен отказ без постановки G в sendq. При необходимости runtime захватывает lock. Не ждём будущей готовности; это не lock-free.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Компилятор",
+            "select + default",
+            "один send",
+            4
+          ],
+          [
+            "Runtime",
+            "selectnbsend",
+            "Go 1.23",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// chansend(..., false)",
+        "note": "Оптимизированный путь с block=false."
+      },
+      {
+        "nodes": [
+          [
+            "out",
+            "Полон",
+            "открыт",
+            6
+          ],
+          [
+            "Runtime",
+            "false",
+            "быстрый отказ",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// nonblocking fast path",
+        "note": "Возможен отказ без постановки G в sendq."
+      },
+      {
+        "nodes": [
+          [
+            "Runtime",
+            "lock",
+            "проверяет состояние",
+            4
+          ],
+          [
+            "out",
+            "Место есть",
+            "или ждёт receiver",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// transfer or buffer write",
+        "note": "При необходимости runtime захватывает lock."
+      },
+      {
+        "nodes": [
+          [
+            "Runtime",
+            "true / false",
+            "или panic",
+            5
+          ],
+          [
+            "G",
+            "Продолжает",
+            "не ждёт sendq",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// block=false",
+        "note": "Не ждём будущей готовности; это не lock-free."
+      }
+    ]
+  },
+  {
+    "id": "try-send-pressure",
+    "title": "Backpressure и политика отказа",
+    "alt": "Backpressure и политика отказа: Ограниченный буфер сигнализирует о перегрузке. Для необязательных метрик возможен учтённый drop. Для бизнес-событий нужна отдельная политика. Даже true не подтверждает завершение обработки.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Producer",
+            "Событие 9",
+            "поток входа",
+            4
+          ],
+          [
+            "Очередь",
+            "[7, 8]",
+            "полна",
+            6
+          ],
+          [
+            "Worker",
+            "Обработка 6",
+            "ещё занят",
+            4
+          ]
+        ],
+        "links": [
+          "arrow",
+          "arrow"
+        ],
+        "code": "TrySendEvent(queue, 9)",
+        "note": "Ограниченный буфер сигнализирует о перегрузке."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "false",
+            "9 не принято",
+            6
+          ],
+          [
+            "Метрики",
+            "drop + 1",
+            "явная потеря",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "dropped.Add(1)",
+        "note": "Для необязательных метрик возможен учтённый drop."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "false",
+            "9 не принято",
+            6
+          ],
+          [
+            "Бизнес API",
+            "ErrOverloaded",
+            "явный отказ",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "return ErrOverloaded",
+        "note": "Для бизнес-событий нужна отдельная политика."
+      },
+      {
+        "nodes": [
+          [
+            "Очередь",
+            "[8, 9]",
+            "9 принято",
+            5
+          ],
+          [
+            "Worker",
+            "Обработка 7",
+            "9 ещё ждёт",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// send != обработка",
+        "note": "Даже true не подтверждает завершение обработки."
+      }
+    ]
+  },
+  {
+    "id": "try-send-practice",
+    "title": "Практика: TrySendEvent",
+    "alt": "Практика: TrySendEvent: Ноль должен отправляться как любое значение. Проверь отказ и неизменность полного буфера. Отдельно проверь nil и отсутствие получателя. Без новых G, close и повторных попыток.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "out",
+            "[_, _]",
+            "cap=2",
+            5
+          ],
+          [
+            "Тест",
+            "value=0",
+            "обычные данные",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "TrySendEvent(out, 0)",
+        "note": "Ноль должен отправляться как любое значение."
+      },
+      {
+        "nodes": [
+          [
+            "out",
+            "[0, 7]",
+            "полон",
+            6
+          ],
+          [
+            "Тест",
+            "false",
+            "попытка отправить 8",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "TrySendEvent(out, 8)",
+        "note": "Проверь отказ и неизменность полного буфера."
+      },
+      {
+        "nodes": [
+          [
+            "out",
+            "nil",
+            "case отключён",
+            7
+          ],
+          [
+            "Тест",
+            "false",
+            "без panic",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "TrySendEvent(nil, 8)",
+        "note": "Отдельно проверь nil и отсутствие получателя."
+      },
+      {
+        "nodes": [
+          [
+            "Функция",
+            "Один select",
+            "send-only out",
+            5
+          ],
+          [
+            "Контракт",
+            "true / false",
+            "канал не закрываем",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// case send: true; default: false",
+        "note": "Без новых G, close и повторных попыток."
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -7290,5 +8106,5 @@ if(typeof require==='function'&&require.main===module){
  const prefix=process.argv[3];
  const selected=prefix?specs.filter(s=>s.id.startsWith(prefix)):specs;
  if(!selected.length)throw Error('No matching specs: '+prefix);
- for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
