@@ -10634,6 +10634,863 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "safe-store-why",
+    "title": "Общая map и Mutex",
+    "alt": "Общая map и Mutex: Обе горутины обращаются к одному объекту. G1 входит в секцию; G2 пока не читает map. Изменение выполняется под общей блокировкой. После освобождения G2 может получить lock и прочитать 7.",
+    "frames": [
+      {
+        "mutex": {
+          "owner": "Свободен",
+          "waiting": [],
+          "entries": [
+            [
+              "a",
+              0
+            ]
+          ],
+          "g1": "готова: Set",
+          "g2": "готова: Get"
+        },
+        "code": "var store SafeStore",
+        "note": "Обе горутины обращаются к одному объекту."
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [
+            [
+              "a",
+              0
+            ]
+          ],
+          "g1": "Lock получен",
+          "g2": "ждёт Lock"
+        },
+        "code": "s.mu.Lock()",
+        "note": "G1 входит в секцию; G2 пока не читает map."
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "записала 7",
+          "g2": "ждёт Lock"
+        },
+        "code": "s.values[\"a\"] = 7",
+        "note": "Изменение выполняется под общей блокировкой."
+      },
+      {
+        "mutex": {
+          "owner": "G2",
+          "waiting": [],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "Unlock",
+          "g2": "читает 7"
+        },
+        "code": "v, ok := s.values[\"a\"]",
+        "note": "После освобождения G2 может получить lock и прочитать 7."
+      }
+    ]
+  },
+  {
+    "id": "safe-store-race",
+    "title": "Data race и логическая гонка",
+    "alt": "Data race и логическая гонка: Конфликтующие доступы без упорядочения: data race. Отдельный Get защищён; G1 запоминает 0. G2 тоже получает 0 до первой записи. Два защищённых Set дают 1 вместо 2: логическая гонка. Составная операция требует единой критической секции.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "G1",
+            "Запись a=1",
+            "без lock",
+            6
+          ],
+          [
+            "Общая map",
+            "Одна память",
+            "нет синхронизации",
+            6
+          ],
+          [
+            "G2",
+            "Чтение a",
+            "без lock",
+            6
+          ]
+        ],
+        "code": "// m[\"a\"] = 1; _ = m[\"a\"]",
+        "note": "Конфликтующие доступы без упорядочения: data race.",
+        "links": [
+          "bi",
+          "bi"
+        ]
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [],
+          "entries": [
+            [
+              "a",
+              0
+            ]
+          ],
+          "g1": "Get: 0",
+          "g2": "готова: Get"
+        },
+        "code": "v, _ := store.Get(\"a\")",
+        "note": "Отдельный Get защищён; G1 запоминает 0."
+      },
+      {
+        "mutex": {
+          "owner": "G2",
+          "waiting": [],
+          "entries": [
+            [
+              "a",
+              0
+            ]
+          ],
+          "g1": "локально 0",
+          "g2": "Get: 0"
+        },
+        "code": "v, _ := store.Get(\"a\")",
+        "note": "G2 тоже получает 0 до первой записи."
+      },
+      {
+        "mutex": {
+          "owner": "G2",
+          "waiting": [],
+          "entries": [
+            [
+              "a",
+              1
+            ]
+          ],
+          "g1": "Set(1) готов",
+          "g2": "Set(1) выполнен"
+        },
+        "code": "store.Set(\"a\", v+1)",
+        "note": "Два защищённых Set дают 1 вместо 2: логическая гонка."
+      },
+      {
+        "nodes": [
+          [
+            "Одна секция",
+            "Lock",
+            "read + modify + write",
+            5
+          ],
+          [
+            "Результат",
+            "2",
+            "нет потери обновления",
+            5
+          ]
+        ],
+        "code": "// Increment под одним mutex",
+        "note": "Составная операция требует единой критической секции.",
+        "links": [
+          "arrow"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "safe-store-map",
+    "title": "Map защищаем и при чтении",
+    "alt": "Map защищаем и при чтении: Разные ключи не делают конкурентный доступ безопасным. Оба метода соблюдают один протокол. Чтение происходит после захвата того же mutex. Не отдаём наружу незащищённую общую map.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "G1",
+            "m[\"a\"] = 1",
+            "запись",
+            6
+          ],
+          [
+            "map",
+            "Общие структуры",
+            "возможен рост",
+            6
+          ],
+          [
+            "G2",
+            "m[\"b\"]",
+            "чтение",
+            6
+          ]
+        ],
+        "code": "// разные ключи, одна map",
+        "note": "Разные ключи не делают конкурентный доступ безопасным.",
+        "links": [
+          "arrow",
+          "bi"
+        ]
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [
+            [
+              "a",
+              1
+            ],
+            [
+              "b",
+              2
+            ]
+          ],
+          "g1": "Set под lock",
+          "g2": "Get ждёт"
+        },
+        "code": "s.mu.Lock()",
+        "note": "Оба метода соблюдают один протокол."
+      },
+      {
+        "mutex": {
+          "owner": "G2",
+          "waiting": [],
+          "entries": [
+            [
+              "a",
+              1
+            ],
+            [
+              "b",
+              2
+            ]
+          ],
+          "g1": "Unlock",
+          "g2": "Get: 2"
+        },
+        "code": "v, ok := s.values[\"b\"]",
+        "note": "Чтение происходит после захвата того же mutex."
+      },
+      {
+        "nodes": [
+          [
+            "SafeStore",
+            "map скрыта",
+            "доступ через методы",
+            5
+          ],
+          [
+            "Вызывающий",
+            "int, bool",
+            "не сама map",
+            5
+          ]
+        ],
+        "code": "return v, ok",
+        "note": "Не отдаём наружу незащищённую общую map.",
+        "links": [
+          "arrow"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "safe-store-critical",
+    "title": "Границы критической секции",
+    "alt": "Границы критической секции: До захвата общей map не касаемся. Проверка и создание map входят в ту же секцию. Вся операция Set выполняется под одним lock. Следующий участник может войти после освобождения.",
+    "frames": [
+      {
+        "mutex": {
+          "owner": "Свободен",
+          "waiting": [],
+          "entries": [],
+          "g1": "перед Lock",
+          "g2": "готова"
+        },
+        "code": "s.mu.Lock()",
+        "note": "До захвата общей map не касаемся."
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [],
+          "g1": "проверяет nil",
+          "g2": "ждёт Lock"
+        },
+        "code": "if s.values == nil {",
+        "note": "Проверка и создание map входят в ту же секцию."
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "создала и записала",
+          "g2": "ждёт Lock"
+        },
+        "code": "s.values[key] = value",
+        "note": "Вся операция Set выполняется под одним lock."
+      },
+      {
+        "mutex": {
+          "owner": "G2",
+          "waiting": [],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "Unlock",
+          "g2": "Get под lock"
+        },
+        "code": "s.mu.Unlock()",
+        "note": "Следующий участник может войти после освобождения."
+      }
+    ]
+  },
+  {
+    "id": "safe-store-mutex",
+    "title": "Lock, Unlock и копирование",
+    "alt": "Lock, Unlock и копирование: Zero value mutex уже готов к работе. Повторный Lock той же G без Unlock тоже может ждать. Копия mutex не обеспечивает общий протокол. Используем указатель; Unlock не привязан к G.",
+    "frames": [
+      {
+        "mutex": {
+          "owner": "Свободен",
+          "waiting": [],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "до Lock",
+          "g2": "готова"
+        },
+        "code": "var mu sync.Mutex",
+        "note": "Zero value mutex уже готов к работе."
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "в секции",
+          "g2": "ждёт Lock"
+        },
+        "code": "s.mu.Lock()",
+        "note": "Повторный Lock той же G без Unlock тоже может ждать."
+      },
+      {
+        "nodes": [
+          [
+            "Оригинал",
+            "mu1",
+            "защищает map",
+            4
+          ],
+          [
+            "map",
+            "Общие данные",
+            "одна ссылка",
+            6
+          ],
+          [
+            "Копия",
+            "mu2",
+            "другая блокировка",
+            6
+          ]
+        ],
+        "code": "// нельзя копировать после использования",
+        "note": "Копия mutex не обеспечивает общий протокол.",
+        "links": [
+          "bi",
+          "bi"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "Set / Get",
+            "*SafeStore",
+            "pointer receiver",
+            5
+          ],
+          [
+            "SafeStore",
+            "Один mutex",
+            "одна map",
+            5
+          ]
+        ],
+        "code": "func (s *SafeStore) Get(key string) (int, bool)",
+        "note": "Используем указатель; Unlock не привязан к G.",
+        "links": [
+          "arrow"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "safe-store-defer",
+    "title": "Defer Unlock при возврате",
+    "alt": "Defer Unlock при возврате: Сначала успешный захват. Unlock запланирован на выход из метода. Возврат вычислен, но defer ещё должен выполниться. Освобождение на выходе, не в середине метода.",
+    "frames": [
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "Lock получен",
+          "g2": "готова"
+        },
+        "code": "s.mu.Lock()",
+        "note": "Сначала успешный захват."
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "defer записан",
+          "g2": "ждёт Lock"
+        },
+        "code": "defer s.mu.Unlock()",
+        "note": "Unlock запланирован на выход из метода."
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "return 7,true",
+          "g2": "ждёт Lock"
+        },
+        "code": "return v, ok",
+        "note": "Возврат вычислен, но defer ещё должен выполниться."
+      },
+      {
+        "mutex": {
+          "owner": "Свободен",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "defer Unlock",
+          "g2": "может продолжить"
+        },
+        "code": "// выполняется s.mu.Unlock()",
+        "note": "Освобождение на выходе, не в середине метода."
+      }
+    ]
+  },
+  {
+    "id": "safe-store-zero",
+    "title": "Zero value и nil map",
+    "alt": "Zero value и nil map: Чтение nil map безопасно; ключ отсутствует. Проверка nil выполняется под mutex. Создаём карту один раз внутри секции. Настоящий ноль становится сохранённым значением. Comma-ok отличает сохранённый ноль от отсутствия.",
+    "frames": [
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [],
+          "entries": null,
+          "g1": "Get: 0,false",
+          "g2": "готова"
+        },
+        "code": "v, ok := s.values[\"a\"]",
+        "note": "Чтение nil map безопасно; ключ отсутствует."
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": null,
+          "g1": "Set: проверка nil",
+          "g2": "ждёт Lock"
+        },
+        "code": "if s.values == nil {",
+        "note": "Проверка nil выполняется под mutex."
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [],
+          "g1": "создала map",
+          "g2": "ждёт Lock"
+        },
+        "code": "s.values = make(map[string]int)",
+        "note": "Создаём карту один раз внутри секции."
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [
+            [
+              "a",
+              0
+            ]
+          ],
+          "g1": "Set: записала 0",
+          "g2": "ждёт Lock"
+        },
+        "code": "s.values[\"a\"] = 0",
+        "note": "Настоящий ноль становится сохранённым значением."
+      },
+      {
+        "mutex": {
+          "owner": "G2",
+          "waiting": [],
+          "entries": [
+            [
+              "a",
+              0
+            ]
+          ],
+          "g1": "Unlock",
+          "g2": "Get: 0,true"
+        },
+        "code": "v, ok := s.values[\"a\"]",
+        "note": "Comma-ok отличает сохранённый ноль от отсутствия."
+      }
+    ]
+  },
+  {
+    "id": "safe-store-memory",
+    "title": "Happens-before через mutex",
+    "alt": "Happens-before через mutex: Запись предшествует Unlock в G1. Транзитивная связь упорядочивает запись и чтение. G2 видит 7, если нет других изменений. Гарантия относится к фактическому порядку Lock/Unlock.",
+    "frames": [
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "записала 7",
+          "g2": "ждёт Lock"
+        },
+        "code": "s.values[\"a\"] = 7",
+        "note": "Запись предшествует Unlock в G1."
+      },
+      {
+        "nodes": [
+          [
+            "G1",
+            "Запись a=7",
+            "до Unlock",
+            5
+          ],
+          [
+            "Mutex",
+            "Unlock -> Lock",
+            "synchronizes-before",
+            5
+          ],
+          [
+            "G2",
+            "Последующий Get",
+            "после Lock",
+            5
+          ]
+        ],
+        "code": "// happens-before",
+        "note": "Транзитивная связь упорядочивает запись и чтение.",
+        "links": [
+          "arrow",
+          "arrow"
+        ]
+      },
+      {
+        "mutex": {
+          "owner": "G2",
+          "waiting": [],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "Unlock",
+          "g2": "Get: 7"
+        },
+        "code": "v, ok := s.values[\"a\"]",
+        "note": "G2 видит 7, если нет других изменений."
+      },
+      {
+        "nodes": [
+          [
+            "G2",
+            "Lock раньше",
+            "может видеть старое",
+            6
+          ],
+          [
+            "G1",
+            "Запись позже",
+            "порядок G не задан",
+            7
+          ]
+        ],
+        "code": "// Mutex не задаёт порядок запуска",
+        "note": "Гарантия относится к фактическому порядку Lock/Unlock.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "safe-store-runtime",
+    "title": "Mutex внутри Go 1.23",
+    "alt": "Mutex внутри Go 1.23: Свободное состояние захватывается атомарно. При конкуренции возможны spin и парковка. В normal mode пробуждение не гарантирует владение. Starvation mode передаёт владение ожидающему. Не обещаем точного времени ожидания или порядка.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Mutex",
+            "state=0",
+            "sema",
+            7
+          ],
+          [
+            "G1",
+            "CAS(0, locked)",
+            "быстрый путь",
+            4
+          ]
+        ],
+        "code": "atomic.CompareAndSwapInt32(...)",
+        "note": "Свободное состояние захватывается атомарно.",
+        "links": [
+          "arrow"
+        ]
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [
+            [
+              "a",
+              7
+            ]
+          ],
+          "g1": "держит lock",
+          "g2": "slow path"
+        },
+        "code": "// lockSlow: spin / semaphore",
+        "note": "При конкуренции возможны spin и парковка."
+      },
+      {
+        "nodes": [
+          [
+            "Normal mode",
+            "G2 пробуждена",
+            "не владеет lock",
+            6
+          ],
+          [
+            "Новая G",
+            "Конкурирует",
+            "может выиграть",
+            4
+          ]
+        ],
+        "code": "// runtime_Semrelease(..., false, 1)",
+        "note": "В normal mode пробуждение не гарантирует владение.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Starvation",
+            "Unlock",
+            "прямая передача",
+            6
+          ],
+          [
+            "Waiter",
+            "Получает lock",
+            "первый в очереди",
+            5
+          ]
+        ],
+        "code": "// runtime_Semrelease(..., true, 1)",
+        "note": "Starvation mode передаёт владение ожидающему.",
+        "links": [
+          "arrow"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "API",
+            "Lock / Unlock",
+            "взаимное исключение",
+            5
+          ],
+          [
+            "Runtime",
+            "state + sema",
+            "не контракт FIFO",
+            7
+          ]
+        ],
+        "code": "// детали Go 1.23",
+        "note": "Не обещаем точного времени ожидания или порядка.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "safe-store-practice",
+    "title": "Практика: SafeStore",
+    "alt": "Практика: SafeStore: Проверь zero value без конструктора. Проверь инициализацию и сохранённый ноль. Проверь перезапись и независимые ключи. Для межпроцессных инвариантов нужен другой механизм.",
+    "frames": [
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [],
+          "entries": null,
+          "g1": "Get: 0,false",
+          "g2": "готова"
+        },
+        "code": "store.Get(\"a\")",
+        "note": "Проверь zero value без конструктора."
+      },
+      {
+        "mutex": {
+          "owner": "G1",
+          "waiting": [
+            "G2"
+          ],
+          "entries": [
+            [
+              "a",
+              0
+            ]
+          ],
+          "g1": "Set: 0",
+          "g2": "ждёт Lock"
+        },
+        "code": "store.Set(\"a\", 0)",
+        "note": "Проверь инициализацию и сохранённый ноль."
+      },
+      {
+        "mutex": {
+          "owner": "G2",
+          "waiting": [],
+          "entries": [
+            [
+              "a",
+              7
+            ],
+            [
+              "b",
+              2
+            ]
+          ],
+          "g1": "Set завершён",
+          "g2": "Set: b=2"
+        },
+        "code": "store.Set(\"b\", 2)",
+        "note": "Проверь перезапись и независимые ключи."
+      },
+      {
+        "nodes": [
+          [
+            "go test -race",
+            "Исполненные пути",
+            "поиск data race",
+            5
+          ],
+          [
+            "Production",
+            "Mutex локален",
+            "не транзакция БД",
+            6
+          ]
+        ],
+        "code": "go test -race ./...",
+        "note": "Для межпроцессных инвариантов нужен другой механизм.",
+        "links": []
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -10689,7 +11546,25 @@ function raster(font,spec,i){
  text(spec.title,18,29,21,3,500);text((i+1)+'/'+spec.frames.length,535,28,16,7,48,true);
  rect(18,43,564,1,2);
  for(let k=0;k<spec.frames.length;k++)rounded(18+k*32,51,26,4,2,k<=i?4:2);
- if(f.timeline){
+ if(f.mutex){
+  const m=f.mutex,col=m.owner==='Свободен'?7:5;
+  rounded(18,65,160,61,7,2);rounded(19,66,158,59,6,1);
+  text('G1',28,84,17,4,140);text(m.g1,27,108,15,3,142,true);
+  rounded(18,131,160,61,7,2);rounded(19,132,158,59,6,1);
+  text('G2',28,150,17,4,140);text(m.g2,27,174,15,3,142,true);
+  rounded(204,65,178,127,8,col);rounded(205,66,176,125,7,1);
+  text('Mutex',215,85,17,col,156);
+  text(m.owner,214,111,19,3,158,true);
+  rect(215,121,156,1,8);
+  text('Ожидают:',215,140,14,7,156);
+  text(m.waiting.length?m.waiting.join(', '):'нет',215,165,17,m.waiting.length?6:7,156,true);
+  if(m.owner==='G1'||m.owner==='G2'){const y=m.owner==='G1'?95:161;line(180,y,202,y,5);line(196,y-5,202,y,5);line(196,y+5,202,y,5);line(384,128,403,128,5);line(397,123,403,128,5);line(397,133,403,128,5)}
+  rounded(405,65,177,127,8,2);rounded(406,66,175,125,7,1);
+  text('values map',416,85,17,4,155);
+  if(m.entries===null)text('nil',416,129,23,7,155,true);
+  else if(!m.entries.length)text('пусто',416,129,18,7,155,true);
+  else for(let j=0;j<m.entries.length;j++){const y=96+j*34,[key,value]=m.entries[j];rounded(416,y,155,29,5,8);text(key+' : '+value,422,y+20,18,3,143,true)}
+ }else if(f.timeline){
   const t=f.timeline;
   rounded(18,65,564,82,8,2);rounded(19,66,562,80,7,1);
   const x=at=>48+Math.round(at*5.04);
@@ -10784,5 +11659,5 @@ if(typeof require==='function'&&require.main===module){
  const prefix=process.argv[3];
  const selected=prefix?specs.filter(s=>s.id.startsWith(prefix)):specs;
  if(!selected.length)throw Error('No matching specs: '+prefix);
- for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
