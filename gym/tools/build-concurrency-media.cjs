@@ -11491,6 +11491,794 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "rwmutex-why",
+    "title": "Согласованный снимок",
+    "alt": "Согласованный снимок: Отдельные записи не гарантируют согласованную пару. Писатель захватывает эксклюзивную блокировку. Промежуточная пара недоступна читателю. Оба поля обновлены до Unlock. Snapshot получает целую новую пару.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Старая версия",
+            "A : 80",
+            "согласована",
+            5
+          ],
+          [
+            "Без общего lock",
+            "B : 80",
+            "смешанная пара",
+            6
+          ],
+          [
+            "Новая версия",
+            "B : 443",
+            "согласована",
+            5
+          ]
+        ],
+        "code": "// host и port — один инвариант",
+        "note": "Отдельные записи не гарантируют согласованную пару.",
+        "links": []
+      },
+      {
+        "rw": {
+          "readers": [],
+          "writer": "W",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "s.mu.Lock()",
+        "note": "Писатель захватывает эксклюзивную блокировку."
+      },
+      {
+        "rw": {
+          "readers": [],
+          "writer": "W",
+          "waiting": [
+            "R1"
+          ],
+          "host": "B",
+          "port": 80
+        },
+        "code": "s.host = host",
+        "note": "Промежуточная пара недоступна читателю."
+      },
+      {
+        "rw": {
+          "readers": [],
+          "writer": "W",
+          "waiting": [
+            "R1"
+          ],
+          "host": "B",
+          "port": 443
+        },
+        "code": "s.port = port",
+        "note": "Оба поля обновлены до Unlock."
+      },
+      {
+        "rw": {
+          "readers": [
+            "R1"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "B",
+          "port": 443
+        },
+        "code": "return s.host, s.port",
+        "note": "Snapshot получает целую новую пару."
+      }
+    ]
+  },
+  {
+    "id": "rwmutex-readers",
+    "title": "Несколько читателей",
+    "alt": "Несколько читателей: Первый читатель допущен. Второй читатель тоже может войти. Выход R1 не снимает блокировку R2. Оба чтения завершены; запись под RLock запрещена.",
+    "frames": [
+      {
+        "rw": {
+          "readers": [
+            "R1"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "s.mu.RLock()",
+        "note": "Первый читатель допущен."
+      },
+      {
+        "rw": {
+          "readers": [
+            "R1",
+            "R2"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "s.mu.RLock()",
+        "note": "Второй читатель тоже может войти."
+      },
+      {
+        "rw": {
+          "readers": [
+            "R2"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "s.mu.RUnlock()",
+        "note": "Выход R1 не снимает блокировку R2."
+      },
+      {
+        "rw": {
+          "readers": [],
+          "writer": "",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "s.mu.RUnlock()",
+        "note": "Оба чтения завершены; запись под RLock запрещена."
+      }
+    ]
+  },
+  {
+    "id": "rwmutex-writer",
+    "title": "Эксклюзивный писатель",
+    "alt": "Эксклюзивный писатель: W ждёт завершения ранее допущенных читателей. Один читатель ещё удерживает RLock. Писатель вошёл; новые читатели ждут. Промежуточное состояние не доступно Snapshot. После освобождения читатель получает новую пару.",
+    "frames": [
+      {
+        "rw": {
+          "readers": [
+            "R1",
+            "R2"
+          ],
+          "writer": "ждёт",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "s.mu.Lock()",
+        "note": "W ждёт завершения ранее допущенных читателей."
+      },
+      {
+        "rw": {
+          "readers": [
+            "R2"
+          ],
+          "writer": "ждёт",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "// R1: RUnlock",
+        "note": "Один читатель ещё удерживает RLock."
+      },
+      {
+        "rw": {
+          "readers": [],
+          "writer": "W",
+          "waiting": [
+            "R3"
+          ],
+          "host": "B",
+          "port": 80
+        },
+        "code": "s.host = host",
+        "note": "Писатель вошёл; новые читатели ждут."
+      },
+      {
+        "rw": {
+          "readers": [],
+          "writer": "W",
+          "waiting": [
+            "R3"
+          ],
+          "host": "B",
+          "port": 443
+        },
+        "code": "s.port = port",
+        "note": "Промежуточное состояние не доступно Snapshot."
+      },
+      {
+        "rw": {
+          "readers": [
+            "R3"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "B",
+          "port": 443
+        },
+        "code": "// после Unlock: RLock",
+        "note": "После освобождения читатель получает новую пару."
+      }
+    ]
+  },
+  {
+    "id": "rwmutex-pending",
+    "title": "Ожидающий писатель",
+    "alt": "Ожидающий писатель: Ранее допущенный читатель работает. Писатель объявил ожидание. Новый читатель блокируется за писателем. После выхода R1 писатель может обновить пару. После писателя R2 может войти; FIFO не обещан.",
+    "frames": [
+      {
+        "rw": {
+          "readers": [
+            "R1"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "// R1: RLock",
+        "note": "Ранее допущенный читатель работает."
+      },
+      {
+        "rw": {
+          "readers": [
+            "R1"
+          ],
+          "writer": "ждёт",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "// W: Lock",
+        "note": "Писатель объявил ожидание."
+      },
+      {
+        "rw": {
+          "readers": [
+            "R1"
+          ],
+          "writer": "ждёт",
+          "waiting": [
+            "R2"
+          ],
+          "host": "A",
+          "port": 80
+        },
+        "code": "// R2: RLock",
+        "note": "Новый читатель блокируется за писателем."
+      },
+      {
+        "rw": {
+          "readers": [],
+          "writer": "W",
+          "waiting": [
+            "R2"
+          ],
+          "host": "B",
+          "port": 443
+        },
+        "code": "// R1: RUnlock; W: Update",
+        "note": "После выхода R1 писатель может обновить пару."
+      },
+      {
+        "rw": {
+          "readers": [
+            "R2"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "B",
+          "port": 443
+        },
+        "code": "// W: Unlock; R2: RLock",
+        "note": "После писателя R2 может войти; FIFO не обещан."
+      }
+    ]
+  },
+  {
+    "id": "rwmutex-snapshot",
+    "title": "Граница снимка",
+    "alt": "Граница снимка: Оба выражения return вычисляются под RLock. При выходе выполняется отложенное освобождение. Строка и int не дают изменить поля хранилища. Изменяемые вложенные данные требуют отдельной защиты.",
+    "frames": [
+      {
+        "rw": {
+          "readers": [
+            "R1"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "return s.host, s.port",
+        "note": "Оба выражения return вычисляются под RLock."
+      },
+      {
+        "rw": {
+          "readers": [],
+          "writer": "",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "defer s.mu.RUnlock()",
+        "note": "При выходе выполняется отложенное освобождение."
+      },
+      {
+        "nodes": [
+          [
+            "Snapshot",
+            "A : 80",
+            "копия пары",
+            5
+          ],
+          [
+            "Store",
+            "B : 443",
+            "позднее обновление",
+            4
+          ]
+        ],
+        "code": "host, port := store.Snapshot()",
+        "note": "Строка и int не дают изменить поля хранилища.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "map / slice",
+            "Общий объект",
+            "поверхностная копия",
+            6
+          ],
+          [
+            "Snapshot",
+            "Immutable / copy",
+            "отдельный протокол",
+            5
+          ]
+        ],
+        "code": "// для ссылочных полей",
+        "note": "Изменяемые вложенные данные требуют отдельной защиты.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "rwmutex-upgrade",
+    "title": "Upgrade и рекурсивный RLock",
+    "alt": "Upgrade и рекурсивный RLock: R1 уже удерживает блокировку чтения. Ошибка: та же G ждёт собственного RUnlock. Рекурсивное чтение тоже может создать deadlock. Между блокировками состояние может измениться.",
+    "frames": [
+      {
+        "rw": {
+          "readers": [
+            "R1"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "s.mu.RLock()",
+        "note": "R1 уже удерживает блокировку чтения."
+      },
+      {
+        "rw": {
+          "readers": [
+            "R1"
+          ],
+          "writer": "ждёт",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "s.mu.Lock()",
+        "note": "Ошибка: та же G ждёт собственного RUnlock."
+      },
+      {
+        "rw": {
+          "readers": [
+            "R1"
+          ],
+          "writer": "ждёт",
+          "waiting": [
+            "R1"
+          ],
+          "host": "A",
+          "port": 80
+        },
+        "code": "// повторный RLock при ожидающем W",
+        "note": "Рекурсивное чтение тоже может создать deadlock."
+      },
+      {
+        "nodes": [
+          [
+            "RUnlock",
+            "Освободить",
+            "снимок устаревает",
+            6
+          ],
+          [
+            "Lock",
+            "Захватить",
+            "затем проверить",
+            5
+          ]
+        ],
+        "code": "// RUnlock; Lock; повторная проверка",
+        "note": "Между блокировками состояние может измениться.",
+        "links": [
+          "arrow"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rwmutex-memory",
+    "title": "Go Memory Model",
+    "alt": "Go Memory Model: Записи писателя выполняются до Unlock. Последующее защищённое чтение упорядочено с записью. RLock не исключает других читателей. Связь синхронизации не равна порядку запуска G.",
+    "frames": [
+      {
+        "rw": {
+          "readers": [],
+          "writer": "W",
+          "waiting": [],
+          "host": "B",
+          "port": 443
+        },
+        "code": "s.port = port",
+        "note": "Записи писателя выполняются до Unlock."
+      },
+      {
+        "nodes": [
+          [
+            "W",
+            "Запись пары",
+            "до Unlock",
+            5
+          ],
+          [
+            "RWMutex",
+            "Unlock -> RLock",
+            "synchronizes-before",
+            5
+          ],
+          [
+            "R",
+            "Snapshot",
+            "после RLock",
+            5
+          ]
+        ],
+        "code": "// happens-before",
+        "note": "Последующее защищённое чтение упорядочено с записью.",
+        "links": [
+          "arrow",
+          "arrow"
+        ]
+      },
+      {
+        "rw": {
+          "readers": [
+            "R1",
+            "R2"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "B",
+          "port": 443
+        },
+        "code": "return s.host, s.port",
+        "note": "RLock не исключает других читателей."
+      },
+      {
+        "nodes": [
+          [
+            "R",
+            "RUnlock",
+            "завершает чтение",
+            5
+          ],
+          [
+            "W",
+            "Следующий Lock",
+            "после читателей",
+            5
+          ]
+        ],
+        "code": "// RUnlock -> Lock",
+        "note": "Связь синхронизации не равна порядку запуска G.",
+        "links": [
+          "arrow"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rwmutex-runtime",
+    "title": "RWMutex внутри Go 1.23",
+    "alt": "RWMutex внутри Go 1.23: RLock увеличивает атомарный счётчик. Писатель объявлен; ждёт двух старых читателей. Новый читатель не входит в секцию. Последний старый читатель пробуждает писателя. Детали реализации Go 1.23, не контракт FIFO.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "readerCount",
+            "2",
+            "два читателя",
+            5
+          ],
+          [
+            "w",
+            "Свободен",
+            "mutex писателей",
+            7
+          ]
+        ],
+        "code": "rw.readerCount.Add(1)",
+        "note": "RLock увеличивает атомарный счётчик.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "w",
+            "Lock",
+            "писатели сериализованы",
+            5
+          ],
+          [
+            "readerCount",
+            "2 - M",
+            "M = 1 << 30",
+            6
+          ],
+          [
+            "readerWait",
+            "2",
+            "старые читатели",
+            6
+          ]
+        ],
+        "code": "// readerCount.Add(-rwmutexMaxReaders)",
+        "note": "Писатель объявлен; ждёт двух старых читателей.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "readerCount",
+            "3 - M",
+            "новый RLock",
+            6
+          ],
+          [
+            "readerSem",
+            "R3 ждёт",
+            "счётчик отрицателен",
+            6
+          ]
+        ],
+        "code": "// runtime_SemacquireRWMutexR",
+        "note": "Новый читатель не входит в секцию.",
+        "links": [
+          "arrow"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "readerWait",
+            "1 -> 0",
+            "последний RUnlock",
+            5
+          ],
+          [
+            "writerSem",
+            "Пробуждение W",
+            "может продолжить",
+            5
+          ]
+        ],
+        "code": "// rw.readerWait.Add(-1)",
+        "note": "Последний старый читатель пробуждает писателя.",
+        "links": [
+          "arrow"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "readerCount",
+            "1",
+            "после прибавления M",
+            5
+          ],
+          [
+            "readerSem",
+            "Будит R3",
+            "ожидающий читатель",
+            5
+          ],
+          [
+            "w",
+            "Unlock",
+            "следующий писатель",
+            7
+          ]
+        ],
+        "code": "// Unlock: restore count; wake; w.Unlock",
+        "note": "Детали реализации Go 1.23, не контракт FIFO.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "rwmutex-performance",
+    "title": "RWMutex не всегда быстрее",
+    "alt": "RWMutex не всегда быстрее: Совместные чтения могут перекрываться по времени. Даже совместное чтение имеет накладные расходы. Измеряем одинаковую нагрузку, а не угадываем. Выбор зависит от нагрузки и длины секции.",
+    "frames": [
+      {
+        "rw": {
+          "readers": [
+            "R1",
+            "R2"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "A",
+          "port": 80
+        },
+        "code": "s.mu.RLock()",
+        "note": "Совместные чтения могут перекрываться по времени."
+      },
+      {
+        "nodes": [
+          [
+            "R1",
+            "RLock / RUnlock",
+            "atomic",
+            4
+          ],
+          [
+            "readerCount",
+            "Общий счётчик",
+            "конкуренция",
+            6
+          ],
+          [
+            "R2",
+            "RLock / RUnlock",
+            "atomic",
+            4
+          ]
+        ],
+        "code": "// общий атомарный state",
+        "note": "Даже совместное чтение имеет накладные расходы.",
+        "links": [
+          "bi",
+          "bi"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "Mutex",
+            "Короткая секция",
+            "может быть быстрее",
+            5
+          ],
+          [
+            "RWMutex",
+            "Много чтений",
+            "может выиграть",
+            5
+          ]
+        ],
+        "code": "go test -bench=. -benchmem -cpu=1,4,8",
+        "note": "Измеряем одинаковую нагрузку, а не угадываем.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Benchmark",
+            "Throughput",
+            "и задержки",
+            4
+          ],
+          [
+            "Profiles",
+            "mutex / block",
+            "ищем ожидание",
+            5
+          ]
+        ],
+        "code": "// сравнить долю read/write",
+        "note": "Выбор зависит от нагрузки и длины секции.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "rwmutex-practice",
+    "title": "Практика ConfigStore",
+    "alt": "Практика ConfigStore: Zero value: пустой host и port=0. Промежуточная пара скрыта под Lock. Оба поля записаны. После Unlock проверяем согласованную пару. Не копируем store; RPC выполняем вне блокировки.",
+    "frames": [
+      {
+        "rw": {
+          "readers": [
+            "R1"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "",
+          "port": 0
+        },
+        "code": "store.Snapshot()",
+        "note": "Zero value: пустой host и port=0."
+      },
+      {
+        "rw": {
+          "readers": [],
+          "writer": "W",
+          "waiting": [],
+          "host": "B",
+          "port": 80
+        },
+        "code": "s.host = host",
+        "note": "Промежуточная пара скрыта под Lock."
+      },
+      {
+        "rw": {
+          "readers": [],
+          "writer": "W",
+          "waiting": [],
+          "host": "B",
+          "port": 443
+        },
+        "code": "s.port = port",
+        "note": "Оба поля записаны."
+      },
+      {
+        "rw": {
+          "readers": [
+            "R1",
+            "R2"
+          ],
+          "writer": "",
+          "waiting": [],
+          "host": "B",
+          "port": 443
+        },
+        "code": "return s.host, s.port",
+        "note": "После Unlock проверяем согласованную пару."
+      },
+      {
+        "nodes": [
+          [
+            "Тесты",
+            "Только целые пары",
+            "не порядок G",
+            5
+          ],
+          [
+            "go test -race",
+            "Исполненные пути",
+            "не все гонки логики",
+            5
+          ]
+        ],
+        "code": "go test -race ./...",
+        "note": "Не копируем store; RPC выполняем вне блокировки.",
+        "links": []
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -11546,7 +12334,22 @@ function raster(font,spec,i){
  text(spec.title,18,29,21,3,500);text((i+1)+'/'+spec.frames.length,535,28,16,7,48,true);
  rect(18,43,564,1,2);
  for(let k=0;k<spec.frames.length;k++)rounded(18+k*32,51,26,4,2,k<=i?4:2);
- if(f.mutex){
+ if(f.rw){
+ const r=f.rw;
+ rounded(18,65,350,127,8,2);rounded(19,66,348,125,7,1);
+ text('RWMutex',29,85,17,4,328);
+ text('Читатели:',29,108,15,7,105);
+ text(r.readers.length?r.readers.join(', '):'нет',140,108,17,r.readers.length?5:7,215);
+ text('Писатель:',29,139,15,7,105);
+ text(r.writer||'нет',140,139,17,r.writer==='W'?5:r.writer?6:7,215);
+ text('Ждут RLock:',29,170,15,7,110);
+ text(r.waiting.length?r.waiting.join(', '):'нет',140,170,17,r.waiting.length?6:7,215);
+ rounded(400,65,182,127,8,r.writer==='W'?6:2);rounded(401,66,180,125,7,1);
+ text('ConfigStore',411,85,17,4,160);
+ rounded(411,96,160,32,5,8);text('host: '+(r.host||'""'),416,118,18,3,150);
+ rounded(411,137,160,32,5,8);text('port: '+r.port,416,159,18,3,150);
+ if(r.writer==='W'||r.readers.length){line(371,128,397,128,5);line(390,122,397,128,5);line(390,134,397,128,5)}
+ }else if(f.mutex){
   const m=f.mutex,col=m.owner==='Свободен'?7:5;
   rounded(18,65,160,61,7,2);rounded(19,66,158,59,6,1);
   text('G1',28,84,17,4,140);text(m.g1,27,108,15,3,142,true);
@@ -11659,5 +12462,5 @@ if(typeof require==='function'&&require.main===module){
  const prefix=process.argv[3];
  const selected=prefix?specs.filter(s=>s.id.startsWith(prefix)):specs;
  if(!selected.length)throw Error('No matching specs: '+prefix);
- for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
