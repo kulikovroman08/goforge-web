@@ -54,6 +54,9 @@ jobs:
           }
           JS
 
+      - name: Validate theory and referenced media
+        run: node gym/theory-check.cjs
+
       - name: Validate guided coding materials
         run: |
           node gym/guided-check.cjs
