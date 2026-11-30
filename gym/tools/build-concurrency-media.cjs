@@ -8015,6 +8015,746 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "try-receive-why",
+    "title": "Зачем нужно неблокирующее чтение",
+    "alt": "Зачем нужно неблокирующее чтение: Пустой открытый канал: обычное чтение ждёт. Альтернатива: одна попытка без ожидания. Позже отправитель помещает 7 в буфер. Новая попытка получает 7 и освобождает ячейку.",
+    "frames": [
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Открыт",
+          "result": "ожидание",
+          "branch": "обычное чтение",
+          "mode": "wait",
+          "highlight": -1
+        },
+        "code": "v := <-in",
+        "note": "Пустой открытый канал: обычное чтение ждёт."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Открыт",
+          "result": "0, false, false",
+          "branch": "default",
+          "mode": "none",
+          "highlight": -1
+        },
+        "code": "TryReceiveEvent(in)",
+        "note": "Альтернатива: одна попытка без ожидания."
+      },
+      {
+        "channel": {
+          "cells": [
+            7,
+            null
+          ],
+          "state": "Открыт",
+          "result": "готово",
+          "branch": "receive",
+          "mode": "ready",
+          "highlight": 0
+        },
+        "code": "in <- 7",
+        "note": "Позже отправитель помещает 7 в буфер."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Открыт",
+          "result": "7, true, false",
+          "branch": "receive",
+          "mode": "read",
+          "highlight": -1
+        },
+        "code": "v, received, closed := TryReceiveEvent(in)",
+        "note": "Новая попытка получает 7 и освобождает ячейку."
+      }
+    ]
+  },
+  {
+    "id": "try-receive-contract",
+    "title": "Три исхода TryReceiveEvent",
+    "alt": "Три исхода TryReceiveEvent: Сценарий 1: есть данные, receive выполняется. Сценарий 2: пустой открытый вход, чтения нет. Сценарий 3: закрытый исчерпанный вход готов. received и closed не могут быть true одновременно.",
+    "frames": [
+      {
+        "channel": {
+          "cells": [
+            7,
+            null
+          ],
+          "state": "Открыт",
+          "result": "7, true, false",
+          "branch": "receive",
+          "mode": "ready",
+          "highlight": 0
+        },
+        "code": "// значение получено",
+        "note": "Сценарий 1: есть данные, receive выполняется."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Открыт",
+          "result": "0, false, false",
+          "branch": "default",
+          "mode": "none",
+          "highlight": -1
+        },
+        "code": "// пока нет данных",
+        "note": "Сценарий 2: пустой открытый вход, чтения нет."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Закрыт",
+          "result": "0, false, true",
+          "branch": "receive",
+          "mode": "closed",
+          "highlight": -1
+        },
+        "code": "// конец потока",
+        "note": "Сценарий 3: закрытый исчерпанный вход готов."
+      },
+      {
+        "nodes": [
+          [
+            "received",
+            "true",
+            "получен элемент",
+            5
+          ],
+          [
+            "closed",
+            "true",
+            "поток исчерпан",
+            6
+          ],
+          [
+            "Оба false",
+            "default",
+            "чтения не было",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "// (value, received, closed)",
+        "note": "received и closed не могут быть true одновременно."
+      }
+    ]
+  },
+  {
+    "id": "try-receive-default",
+    "title": "Select с receive и default",
+    "alt": "Select с receive и default: Готовое чтение выбирается вместо default. Выбрана ровно одна ветка: значение получено. Следующий вызов не находит готовой операции. Закрытый исчерпанный канал готов; default не нужен.",
+    "frames": [
+      {
+        "channel": {
+          "cells": [
+            7,
+            null
+          ],
+          "state": "Открыт",
+          "result": "готово",
+          "branch": "receive",
+          "mode": "ready",
+          "highlight": 0
+        },
+        "code": "select {",
+        "note": "Готовое чтение выбирается вместо default."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Открыт",
+          "result": "7, true, false",
+          "branch": "receive",
+          "mode": "read",
+          "highlight": -1
+        },
+        "code": "case v, ok := <-in:",
+        "note": "Выбрана ровно одна ветка: значение получено."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Открыт",
+          "result": "0, false, false",
+          "branch": "default",
+          "mode": "none",
+          "highlight": -1
+        },
+        "code": "default:",
+        "note": "Следующий вызов не находит готовой операции."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Закрыт",
+          "result": "0, false, true",
+          "branch": "receive",
+          "mode": "closed",
+          "highlight": -1
+        },
+        "code": "case v, ok := <-in:",
+        "note": "Закрытый исчерпанный канал готов; default не нужен."
+      }
+    ]
+  },
+  {
+    "id": "try-receive-zero",
+    "title": "Comma-ok: настоящий ноль",
+    "alt": "Comma-ok: настоящий ноль: Ноль занимает ячейку, как любое другое значение. Получен настоящий ноль; ok=true. Теперь буфер пуст; чтения не было. Ноль при закрытии синтетический; ok=false.",
+    "frames": [
+      {
+        "channel": {
+          "cells": [
+            0,
+            null
+          ],
+          "state": "Открыт",
+          "result": "готово",
+          "branch": "receive",
+          "mode": "ready",
+          "highlight": 0
+        },
+        "code": "in <- 0",
+        "note": "Ноль занимает ячейку, как любое другое значение."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Открыт",
+          "result": "0, true, false",
+          "branch": "ok=true",
+          "mode": "read",
+          "highlight": -1
+        },
+        "code": "v, ok := <-in",
+        "note": "Получен настоящий ноль; ok=true."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Открыт",
+          "result": "0, false, false",
+          "branch": "default",
+          "mode": "none",
+          "highlight": -1
+        },
+        "code": "TryReceiveEvent(in)",
+        "note": "Теперь буфер пуст; чтения не было."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Закрыт",
+          "result": "0, false, true",
+          "branch": "ok=false",
+          "mode": "closed",
+          "highlight": -1
+        },
+        "code": "v, ok := <-in",
+        "note": "Ноль при закрытии синтетический; ok=false."
+      }
+    ]
+  },
+  {
+    "id": "try-receive-closed",
+    "title": "Закрытие сохраняет данные",
+    "alt": "Закрытие сохраняет данные: Два значения накоплены до закрытия. Close не удаляет элементы из буфера. Первое чтение забирает 7, ноль остаётся. Второе чтение забирает настоящий ноль. Только теперь обнаружен конец потока.",
+    "frames": [
+      {
+        "channel": {
+          "cells": [
+            7,
+            0
+          ],
+          "state": "Открыт",
+          "result": "два элемента",
+          "branch": "send завершён",
+          "mode": "none",
+          "highlight": -1
+        },
+        "code": "in <- 7; in <- 0",
+        "note": "Два значения накоплены до закрытия."
+      },
+      {
+        "channel": {
+          "cells": [
+            7,
+            0
+          ],
+          "state": "Закрыт",
+          "result": "данные остались",
+          "branch": "close",
+          "mode": "none",
+          "highlight": -1
+        },
+        "code": "close(in)",
+        "note": "Close не удаляет элементы из буфера."
+      },
+      {
+        "channel": {
+          "cells": [
+            0,
+            null
+          ],
+          "state": "Закрыт",
+          "result": "7, true, false",
+          "branch": "ok=true",
+          "mode": "read",
+          "highlight": 0
+        },
+        "code": "TryReceiveEvent(in)",
+        "note": "Первое чтение забирает 7, ноль остаётся."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Закрыт",
+          "result": "0, true, false",
+          "branch": "ok=true",
+          "mode": "read",
+          "highlight": -1
+        },
+        "code": "TryReceiveEvent(in)",
+        "note": "Второе чтение забирает настоящий ноль."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Закрыт",
+          "result": "0, false, true",
+          "branch": "ok=false",
+          "mode": "closed",
+          "highlight": -1
+        },
+        "code": "TryReceiveEvent(in)",
+        "note": "Только теперь обнаружен конец потока."
+      }
+    ]
+  },
+  {
+    "id": "try-receive-nil",
+    "title": "Nil и закрытый канал",
+    "alt": "Nil и закрытый канал: Nil не имеет объекта канала; case не готов. Пустой открытый вход даёт тот же результат. Закрытый исчерпанный канал всегда готов.",
+    "frames": [
+      {
+        "channel": {
+          "cells": [],
+          "state": "nil",
+          "result": "0, false, false",
+          "branch": "default",
+          "mode": "none",
+          "highlight": -1
+        },
+        "code": "var in <-chan int",
+        "note": "Nil не имеет объекта канала; case не готов."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Открыт",
+          "result": "0, false, false",
+          "branch": "default",
+          "mode": "none",
+          "highlight": -1
+        },
+        "code": "TryReceiveEvent(in)",
+        "note": "Пустой открытый вход даёт тот же результат."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Закрыт",
+          "result": "0, false, true",
+          "branch": "receive",
+          "mode": "closed",
+          "highlight": -1
+        },
+        "code": "TryReceiveEvent(in)",
+        "note": "Закрытый исчерпанный канал всегда готов."
+      }
+    ]
+  },
+  {
+    "id": "try-receive-len",
+    "title": "Почему len не заменяет select",
+    "alt": "Почему len не заменяет select: G1 проверила длину, но не зарезервировала 7. Другая горутина забрала последний элемент. G1 блокируется после успешной проверки len. Альтернатива: проверяем саму коммуникацию.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "G1",
+            "len(in)=1",
+            "проверка true",
+            4
+          ],
+          [
+            "Буфер",
+            "[7]",
+            "один элемент",
+            5
+          ],
+          [
+            "G2",
+            "Готова",
+            "может читать",
+            6
+          ]
+        ],
+        "links": [],
+        "code": "if len(in) > 0 {",
+        "note": "G1 проверила длину, но не зарезервировала 7."
+      },
+      {
+        "channel": {
+          "cells": [
+            null
+          ],
+          "state": "Открыт",
+          "result": "G2 получила 7",
+          "branch": "receive G2",
+          "mode": "read",
+          "highlight": -1
+        },
+        "code": "// G2: <-in",
+        "note": "Другая горутина забрала последний элемент."
+      },
+      {
+        "channel": {
+          "cells": [
+            null
+          ],
+          "state": "Открыт",
+          "result": "G1 ждёт",
+          "branch": "обычное чтение",
+          "mode": "wait",
+          "highlight": -1
+        },
+        "code": "v := <-in",
+        "note": "G1 блокируется после успешной проверки len."
+      },
+      {
+        "channel": {
+          "cells": [
+            null
+          ],
+          "state": "Открыт",
+          "result": "0, false, false",
+          "branch": "default",
+          "mode": "none",
+          "highlight": -1
+        },
+        "code": "TryReceiveEvent(in)",
+        "note": "Альтернатива: проверяем саму коммуникацию."
+      }
+    ]
+  },
+  {
+    "id": "try-receive-runtime",
+    "title": "Runtime: selectnbrecv",
+    "alt": "Runtime: selectnbrecv: Оптимизированный путь с block=false. Runtime: выполнено чтение, получен элемент. Отказ без постановки G в очередь recvq. Коммуникация выполнена, но элемента нет. Это не гарантия lock-free.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Компилятор",
+            "receive + default",
+            "один receive",
+            4
+          ],
+          [
+            "Runtime",
+            "selectnbrecv",
+            "Go 1.23",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// chanrecv(..., false)",
+        "note": "Оптимизированный путь с block=false."
+      },
+      {
+        "channel": {
+          "cells": [
+            7,
+            null
+          ],
+          "state": "Открыт",
+          "result": "true, true",
+          "branch": "selected, received",
+          "mode": "ready",
+          "highlight": 0
+        },
+        "code": "// chanrecv: данные",
+        "note": "Runtime: выполнено чтение, получен элемент."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Открыт",
+          "result": "false, false",
+          "branch": "selected, received",
+          "mode": "none",
+          "highlight": -1
+        },
+        "code": "// chanrecv: не готов",
+        "note": "Отказ без постановки G в очередь recvq."
+      },
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Закрыт",
+          "result": "true, false",
+          "branch": "selected, received",
+          "mode": "closed",
+          "highlight": -1
+        },
+        "code": "// chanrecv: конец потока",
+        "note": "Коммуникация выполнена, но элемента нет."
+      },
+      {
+        "nodes": [
+          [
+            "Runtime",
+            "Быстрый путь",
+            "или lock",
+            4
+          ],
+          [
+            "G",
+            "Продолжает",
+            "без ожидания recvq",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// block=false",
+        "note": "Это не гарантия lock-free."
+      }
+    ]
+  },
+  {
+    "id": "try-receive-production",
+    "title": "Polling и ожидание",
+    "alt": "Polling и ожидание: Бесконечный polling повторяется без ожидания. Такой цикл может впустую расходовать CPU. Для постоянного consumer лучше ждать события. Отмена не получает автоматический приоритет.",
+    "frames": [
+      {
+        "channel": {
+          "cells": [
+            null,
+            null
+          ],
+          "state": "Открыт",
+          "result": "0, false, false",
+          "branch": "default",
+          "mode": "none",
+          "highlight": -1
+        },
+        "code": "for { TryReceiveEvent(in) }",
+        "note": "Бесконечный polling повторяется без ожидания."
+      },
+      {
+        "nodes": [
+          [
+            "G",
+            "default снова",
+            "busy loop",
+            6
+          ],
+          [
+            "CPU",
+            "Активная работа",
+            "данных нет",
+            6
+          ]
+        ],
+        "links": [
+          "bi"
+        ],
+        "code": "// повтор без паузы",
+        "note": "Такой цикл может впустую расходовать CPU."
+      },
+      {
+        "nodes": [
+          [
+            "Канал in",
+            "Нет данных",
+            "receive не готов",
+            7
+          ],
+          [
+            "G",
+            "Waiting",
+            "блокирующий select",
+            6
+          ],
+          [
+            "ctx.Done()",
+            "Не закрыт",
+            "отмена не готова",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "select { /* receive; ctx.Done */ }",
+        "note": "Для постоянного consumer лучше ждать события."
+      },
+      {
+        "nodes": [
+          [
+            "ctx.Done()",
+            "Закрыт",
+            "отмена готова",
+            5
+          ],
+          [
+            "G",
+            "Выходит",
+            "если выбран Done",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "case <-ctx.Done(): return",
+        "note": "Отмена не получает автоматический приоритет."
+      }
+    ]
+  },
+  {
+    "id": "try-receive-practice",
+    "title": "Практика: TryReceiveEvent",
+    "alt": "Практика: TryReceiveEvent: Проверь получение настоящего нуля. Проверь пустой открытый канал. Проверь закрытый исчерпанный канал. Не закрывай вход и не запускай новые горутины.",
+    "frames": [
+      {
+        "channel": {
+          "cells": [
+            0
+          ],
+          "state": "Открыт",
+          "result": "0, true, false",
+          "branch": "ok=true",
+          "mode": "ready",
+          "highlight": 0
+        },
+        "code": "TryReceiveEvent(in)",
+        "note": "Проверь получение настоящего нуля."
+      },
+      {
+        "channel": {
+          "cells": [
+            null
+          ],
+          "state": "Открыт",
+          "result": "0, false, false",
+          "branch": "default",
+          "mode": "none",
+          "highlight": -1
+        },
+        "code": "TryReceiveEvent(in)",
+        "note": "Проверь пустой открытый канал."
+      },
+      {
+        "channel": {
+          "cells": [
+            null
+          ],
+          "state": "Закрыт",
+          "result": "0, false, true",
+          "branch": "ok=false",
+          "mode": "closed",
+          "highlight": -1
+        },
+        "code": "TryReceiveEvent(in)",
+        "note": "Проверь закрытый исчерпанный канал."
+      },
+      {
+        "nodes": [
+          [
+            "receive",
+            "ok=true",
+            "v, true, false",
+            5
+          ],
+          [
+            "receive",
+            "ok=false",
+            "0, false, true",
+            6
+          ],
+          [
+            "default",
+            "нет чтения",
+            "0, false, false",
+            7
+          ]
+        ],
+        "links": [],
+        "code": "// один select, три исхода",
+        "note": "Не закрывай вход и не запускай новые горутины."
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -8070,6 +8810,32 @@ function raster(font,spec,i){
  text(spec.title,18,29,21,3,500);text((i+1)+'/'+spec.frames.length,535,28,16,7,48,true);
  rect(18,43,564,1,2);
  for(let k=0;k<spec.frames.length;k++)rounded(18+k*32,51,26,4,2,k<=i?4:2);
+ if(f.channel){
+  const c=f.channel,cap=c.cells.length,len=c.cells.filter(v=>v!==null).length;
+  rounded(18,73,310,116,11,2);rounded(19,74,308,114,10,1);
+  text('Канал in: '+c.state,29,97,17,c.state==='Закрыт'?6:4,288);
+  if(cap){
+   const cw=Math.min(65,Math.floor((288-(cap-1)*8)/cap));
+   for(let j=0;j<cap;j++){
+    const x=30+j*(cw+8),v=c.cells[j],active=j===c.highlight;
+    rounded(x,110,cw,43,6,active?5:2);rounded(x+1,111,cw-2,41,5,v===null?0:8);
+    text(v===null?'пусто':String(v),x+3,137,v===null?13:23,active?5:v===null?7:3,cw-6,true);
+   }
+   text('len='+len+'  cap='+cap,30,176,16,7,286);
+  }else{
+   text('Нет объекта канала',30,139,19,7,286,true);
+   text('nil: case не готов',30,176,16,7,286);
+  }
+  const col=c.mode==='read'||c.mode==='ready'?5:c.mode==='closed'||c.mode==='wait'?6:7;
+  if(c.mode==='read'||c.mode==='ready'||c.mode==='closed'){
+   line(333,131,362,131,col);line(355,125,362,131,col);line(355,137,362,131,col);
+  }else{line(333,131,361,131,7);line(344,124,352,138,col);line(344,138,352,124,col)}
+  rounded(370,73,212,116,11,2);rounded(371,74,210,114,10,1);
+  text('Результат',382,97,17,col,188);
+  rect(382,108,188,1,8);
+  text(c.result,380,139,19,3,192,true);
+  text(c.branch,380,176,15,7,192,true);
+ }else{
  const n=f.nodes.length,gap=n===3?25:40,margin=18,cw=Math.floor((W-2*margin-(n-1)*gap)/n);
  for(let j=0;j<n;j++){let [a,b,c,status]=f.nodes[j],x=margin+j*(cw+gap),y=73;
   rounded(x,y,cw,116,11,2);rounded(x+1,y+1,cw-2,114,10,1);
@@ -8077,6 +8843,7 @@ function raster(font,spec,i){
   rect(x+12,y+42,cw-24,1,8);
   text(b,x+10,y+71,19,3,cw-20,true);text(c,x+10,y+97,15,7,cw-20,true);
   if(j<n-1)arrow(x+cw+3,x+cw+gap-4,y+58,f.links[j]||'none');
+ }
  }
  rounded(18,202,564,42,8,1);rect(18,204,3,38,5);text(f.code,30,229,18,5,540);
  // Wrap the explanation at word boundaries; 2 lines at most.
@@ -8106,5 +8873,5 @@ if(typeof require==='function'&&require.main===module){
  const prefix=process.argv[3];
  const selected=prefix?specs.filter(s=>s.id.startsWith(prefix)):specs;
  if(!selected.length)throw Error('No matching specs: '+prefix);
- for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
