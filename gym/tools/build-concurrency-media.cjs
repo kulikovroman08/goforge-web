@@ -5690,6 +5690,708 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "produce-why",
+    "title": "Producer и Consumer: разделение ролей",
+    "alt": "Producer и Consumer: разделение ролей: Создаём канал и запускаем производителя. Стороны встречаются для каждой передачи. Владелец потока сообщает о его завершении.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "G1",
+            "Вызывает ProduceEvents",
+            "хочет поток",
+            4
+          ],
+          [
+            "G2",
+            "Producer",
+            "будет отправлять",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "out := ProduceEvents(events)",
+        "note": "Создаём канал и запускаем производителя."
+      },
+      {
+        "nodes": [
+          [
+            "G1",
+            "range out",
+            "готов читать",
+            4
+          ],
+          [
+            "G2",
+            "dst <- event",
+            "передаёт значение",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// Обмен без буфера",
+        "note": "Стороны встречаются для каждой передачи."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "Все send завершены",
+            "закрывает выход",
+            5
+          ],
+          [
+            "Consumer",
+            "range завершён",
+            "поток дочитан",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// close после последнего send",
+        "note": "Владелец потока сообщает о его завершении."
+      }
+    ]
+  },
+  {
+    "id": "produce-directions",
+    "title": "Три направления канала: chan T, chan<- T, <-chan T",
+    "alt": "Три направления канала: chan T, chan<- T, <-chan T: Двунаправленный тип допускает обе операции. Стрелка направлена в канал. Стрелка направлена из канала.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "chan int",
+            "Send / receive",
+            "close разрешён",
+            4
+          ],
+          [
+            "Канал",
+            "Один объект",
+            "две стороны",
+            5
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "ch := make(chan int)",
+        "note": "Двунаправленный тип допускает обе операции."
+      },
+      {
+        "nodes": [
+          [
+            "chan<- int",
+            "Send",
+            "close разрешён",
+            5
+          ],
+          [
+            "Receive",
+            "Запрещён",
+            "ошибка компиляции",
+            6
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "var dst chan<- int = ch",
+        "note": "Стрелка направлена в канал."
+      },
+      {
+        "nodes": [
+          [
+            "<-chan int",
+            "Receive",
+            "range разрешён",
+            5
+          ],
+          [
+            "Send / close",
+            "Запрещены",
+            "ошибка компиляции",
+            6
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "var src <-chan int = ch",
+        "note": "Стрелка направлена из канала."
+      }
+    ]
+  },
+  {
+    "id": "produce-conversion",
+    "title": "Сужение направления и общий объект канала",
+    "alt": "Сужение направления и общий объект канала: Присваивание не создаёт новый буфер. Отправка dst доступна через src. Однонаправленное значение нельзя расширить.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "out",
+            "chan int",
+            "создан один канал",
+            4
+          ],
+          [
+            "dst",
+            "chan<- int",
+            "сужение для producer",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "var dst chan<- int = out",
+        "note": "Присваивание не создаёт новый буфер."
+      },
+      {
+        "nodes": [
+          [
+            "out",
+            "chan int",
+            "тот же объект",
+            4
+          ],
+          [
+            "src",
+            "<-chan int",
+            "сужение для consumer",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "var src <-chan int = out",
+        "note": "Отправка dst доступна через src."
+      },
+      {
+        "nodes": [
+          [
+            "src",
+            "<-chan int",
+            "только чтение",
+            5
+          ],
+          [
+            "chan int",
+            "Обратное сужение?",
+            "нельзя расширить права",
+            6
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "// chan int(src) не разрешено",
+        "note": "Однонаправленное значение нельзя расширить."
+      }
+    ]
+  },
+  {
+    "id": "produce-launch",
+    "title": "Асинхронный producer без буфера",
+    "alt": "Асинхронный producer без буфера: Синхронная отправка может заблокировать вызов. Отправки теперь выполняются в другой G. Встречное чтение становится возможным.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "G1",
+            "out <- 3",
+            "до return out",
+            6
+          ],
+          [
+            "Consumer",
+            "Канал ещё не выдан",
+            "не может читать",
+            7
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "// Ошибка: send до return",
+        "note": "Синхронная отправка может заблокировать вызов."
+      },
+      {
+        "nodes": [
+          [
+            "G1",
+            "go func(dst ...)",
+            "запускает G2",
+            4
+          ],
+          [
+            "G2",
+            "Producer",
+            "может ждать send",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "go func(dst chan<- int) { ... }(out)",
+        "note": "Отправки теперь выполняются в другой G."
+      },
+      {
+        "nodes": [
+          [
+            "G1",
+            "return out",
+            "без ожидания",
+            5
+          ],
+          [
+            "Consumer",
+            "<-out",
+            "может читать",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "return out",
+        "note": "Встречное чтение становится возможным."
+      }
+    ]
+  },
+  {
+    "id": "produce-ownership",
+    "title": "Кто владеет каналом и кто его закрывает",
+    "alt": "Кто владеет каналом и кто его закрывает: Producer знает момент последней отправки. Нельзя закрывать выход после первого worker. Владение — отдельный контракт поверх типов.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Producer G2",
+            "chan<- int",
+            "send и close",
+            4
+          ],
+          [
+            "Consumer G1",
+            "<-chan int",
+            "только receive",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// Один владелец закрытия",
+        "note": "Producer знает момент последней отправки."
+      },
+      {
+        "nodes": [
+          [
+            "G2 и G3",
+            "Несколько senders",
+            "общий выход",
+            4
+          ],
+          [
+            "Координатор",
+            "WaitGroup",
+            "ждёт всех",
+            6
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "// Многопроизводительный поток",
+        "note": "Нельзя закрывать выход после первого worker."
+      },
+      {
+        "nodes": [
+          [
+            "Координатор",
+            "Все senders готовы",
+            "close один раз",
+            5
+          ],
+          [
+            "Consumer",
+            "range завершён",
+            "после дочитывания",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// close после ожидания всех",
+        "note": "Владение — отдельный контракт поверх типов."
+      }
+    ]
+  },
+  {
+    "id": "produce-defer",
+    "title": "Defer close: завершение потока",
+    "alt": "Defer close: завершение потока: Регистрация не закрывает канал сейчас. Канал остаётся открытым во время отправок. Даже пустой вход завершается закрытием.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Producer",
+            "defer close(dst)",
+            "зарегистрирован",
+            6
+          ],
+          [
+            "out",
+            "Открыт",
+            "отправки впереди",
+            4
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "defer close(dst)",
+        "note": "Регистрация не закрывает канал сейчас."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "dst <- event",
+            "все значения по очереди",
+            4
+          ],
+          [
+            "out",
+            "Открыт",
+            "consumer читает",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "dst <- event",
+        "note": "Канал остаётся открытым во время отправок."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "Возврат из func",
+            "выполняет defer",
+            5
+          ],
+          [
+            "out",
+            "Закрыт",
+            "новых send нет",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// defer выполняется при выходе",
+        "note": "Даже пустой вход завершается закрытием."
+      }
+    ]
+  },
+  {
+    "id": "produce-input",
+    "title": "Входной срез, порядок и владение данными",
+    "alt": "Входной срез, порядок и владение данными: Замыкание использует исходные элементы. Возврат канала не завершает чтение входа. Входные нули и порядок сохранены.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "events",
+            "[3, 0, 5]",
+            "общий массив",
+            4
+          ],
+          [
+            "Producer",
+            "Читает по индексу",
+            "не копирует массив",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "for _, event := range events {",
+        "note": "Замыкание использует исходные элементы."
+      },
+      {
+        "nodes": [
+          [
+            "Caller",
+            "events[1] = 9",
+            "конкурентная запись",
+            6
+          ],
+          [
+            "Producer",
+            "Читает events[1]",
+            "возможна data race",
+            6
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "// Нарушение контракта",
+        "note": "Возврат канала не завершает чтение входа."
+      },
+      {
+        "nodes": [
+          [
+            "Consumer",
+            "[3, 0, 5]",
+            "range завершён",
+            5
+          ],
+          [
+            "Caller",
+            "Может менять вход",
+            "producer закончил send",
+            5
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "// После конца потока",
+        "note": "Входные нули и порядок сохранены."
+      }
+    ]
+  },
+  {
+    "id": "produce-memory",
+    "title": "Синхронизация потока и граница обработки",
+    "alt": "Синхронизация потока и граница обработки: Send и соответствующий receive связаны. Передача не равна окончанию обработки. Закрытие сообщает о завершении отправок.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Producer",
+            "dst <- event",
+            "передача",
+            4
+          ],
+          [
+            "Consumer",
+            "event := <-out",
+            "получение",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// Синхронизация обмена",
+        "note": "Send и соответствующий receive связаны."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "Send вернулся",
+            "следующая операция",
+            5
+          ],
+          [
+            "Consumer",
+            "handle(event)",
+            "ещё может работать",
+            4
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "// Send не ждёт handle",
+        "note": "Передача не равна окончанию обработки."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "close(dst)",
+            "после всех send",
+            5
+          ],
+          [
+            "Consumer",
+            "range завершён",
+            "увидел конец потока",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// Чтение из закрытого канала",
+        "note": "Закрытие сообщает о завершении отправок."
+      }
+    ]
+  },
+  {
+    "id": "produce-production",
+    "title": "Production: остановка consumer и goroutine leak",
+    "alt": "Production: остановка consumer и goroutine leak: Следующий send может ждать бесконечно. Отложенный вызов не прерывает send. Отмена позволяет завершить producer.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Consumer",
+            "break",
+            "больше не читает",
+            7
+          ],
+          [
+            "Producer",
+            "dst <- event",
+            "заблокирован",
+            6
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "// Consumer ушёл раньше конца",
+        "note": "Следующий send может ждать бесконечно."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "defer close(dst)",
+            "зарегистрирован",
+            6
+          ],
+          [
+            "out",
+            "Открыт",
+            "producer не вышел",
+            7
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "// defer ещё не выполняется",
+        "note": "Отложенный вызов не прерывает send."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "select",
+            "send или отмена",
+            4
+          ],
+          [
+            "Context",
+            "ctx.Done()",
+            "позволяет выйти",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// Другой отменяемый API",
+        "note": "Отмена позволяет завершить producer."
+      }
+    ]
+  },
+  {
+    "id": "produce-practice",
+    "title": "Самостоятельная практика: ProduceEvents",
+    "alt": "Самостоятельная практика: ProduceEvents: Выдели канал и передай право отправки. Не пропускай нули и повторы. Запусти существующие тесты.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "G1",
+            "make(chan int)",
+            "cap=0",
+            4
+          ],
+          [
+            "G2",
+            "Producer",
+            "dst chan<- int",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// Запусти единственного producer",
+        "note": "Выдели канал и передай право отправки."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "3, 0, 5",
+            "send по порядку",
+            4
+          ],
+          [
+            "Consumer",
+            "<-chan int",
+            "range out",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// Отправь все элементы",
+        "note": "Не пропускай нули и повторы."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "defer close(dst)",
+            "после цикла",
+            5
+          ],
+          [
+            "Consumer",
+            "Конец потока",
+            "range завершён",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "// Проверь пустой вход и порядок",
+        "note": "Запусти существующие тесты."
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -5778,5 +6480,5 @@ if(typeof require==='function'&&require.main===module){
  const fs=require('node:fs'),path=require('node:path');
  if(!process.argv[2])throw Error('Pass the IBM Plex Mono Regular TTF path');
  const font=fs.readFileSync(process.argv[2]),dir=path.join(__dirname,'..','media');
- for(let s of specs){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of specs){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
