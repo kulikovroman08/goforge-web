@@ -16301,6 +16301,392 @@ specs.push(...[
     ]
   }
 ]);
+// Specialized Context scenarios (replace legacy text-only frames).
+for (const spec of [
+  {
+    "id": "context-timeout-deadline",
+    "title": "Наследование дедлайна",
+    "alt": "Наследование дедлайна: Parent: 100ms. Child хочет 500ms. Child не позже parent",
+    "frames": [
+      {
+        "timeline": {
+          "now": 0,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 20,
+              "label": "Parent D",
+              "color": 6
+            },
+            {
+              "at": 100,
+              "label": "Child D?",
+              "color": 7
+            }
+          ],
+          "left": "Parent: 100ms",
+          "right": "Child: хочет 500ms"
+        },
+        "code": "context.WithTimeout(parent, 500*time.Millisecond)",
+        "note": "Родительский бюджет уже ограничен 100 мс."
+      },
+      {
+        "timeline": {
+          "now": 0,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 20,
+              "label": "Общий D",
+              "color": 5
+            },
+            {
+              "at": 100,
+              "label": "Не выбран",
+              "color": 7
+            }
+          ],
+          "left": "Parent: 100ms",
+          "right": "Child: 100ms"
+        },
+        "code": "effective = min(parentDeadline, requestedDeadline)",
+        "note": "Дочерний дедлайн не может продлить родительский."
+      },
+      {
+        "timeline": {
+          "now": 20,
+          "events": [
+            {
+              "at": 0,
+              "label": "Старт",
+              "color": 4
+            },
+            {
+              "at": 20,
+              "label": "Общий D",
+              "color": 6
+            },
+            {
+              "at": 100,
+              "label": "Не выбран",
+              "color": 7
+            }
+          ],
+          "left": "Parent: deadline",
+          "right": "Child: deadline"
+        },
+        "code": "<-ctx.Done() // после распространения отмены",
+        "note": "Истечение бюджета сигнализирует об отмене, не о выходе worker."
+      }
+    ]
+  },
+  {
+    "id": "request-id-lookup",
+    "title": "Поиск и затенение",
+    "alt": "Поиск и затенение: Parent: A. Child: B. A не изменён",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Child B",
+            "key = ID",
+            "value = B",
+            4
+          ],
+          [
+            "Parent A",
+            "key = ID",
+            "value = A",
+            7
+          ],
+          [
+            "Root",
+            "Background",
+            "нет ID",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "arrow"
+        ],
+        "code": "b := WithRequestID(a, \"B\")",
+        "note": "Новая ветка хранит B, родитель сохраняет A."
+      },
+      {
+        "nodes": [
+          [
+            "Value(ID)",
+            "Child B",
+            "ключ совпал",
+            5
+          ],
+          [
+            "Parent A",
+            "value = A",
+            "не посещён",
+            7
+          ],
+          [
+            "Root",
+            "Background",
+            "не посещён",
+            7
+          ]
+        ],
+        "links": [
+          "none",
+          "none"
+        ],
+        "code": "RequestIDFromContext(b) // B, true",
+        "note": "Поиск заканчивается на ближайшем совпавшем ключе."
+      },
+      {
+        "nodes": [
+          [
+            "Value(ID)",
+            "Parent A",
+            "A, true",
+            5
+          ],
+          [
+            "Child B",
+            "value = B",
+            "не меняется",
+            7
+          ]
+        ],
+        "links": [
+          "none"
+        ],
+        "code": "RequestIDFromContext(a) // A, true",
+        "note": "Затенение действует только в дочерней ветке."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-first",
+    "title": "Первая отмена побеждает",
+    "alt": "Первая отмена побеждает: Parent error. Child inherits. Child error ignored",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Parent",
+            "parentErr",
+            "ещё активен",
+            7
+          ],
+          [
+            "Child",
+            "Err = nil",
+            "Cause = nil",
+            4
+          ],
+          [
+            "Local",
+            "childErr",
+            "ещё не вызван",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "ctx, cancel := context.WithCancelCause(parent)",
+        "note": "Оба источника отмены могут конкурировать."
+      },
+      {
+        "nodes": [
+          [
+            "Parent",
+            "cancel(parentErr)",
+            "первая отмена",
+            6
+          ],
+          [
+            "Child",
+            "Err: Canceled",
+            "Cause: parentErr",
+            5
+          ],
+          [
+            "Local",
+            "childErr",
+            "ещё не вызван",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "stopParent(parentErr)",
+        "note": "В этом сценарии родительская отмена дошла первой."
+      },
+      {
+        "nodes": [
+          [
+            "Parent",
+            "parentErr",
+            "зафиксирована",
+            7
+          ],
+          [
+            "Child",
+            "Err: Canceled",
+            "Cause: parentErr",
+            5
+          ],
+          [
+            "Local",
+            "cancel(childErr)",
+            "не перезаписывает",
+            6
+          ]
+        ],
+        "links": [
+          "none",
+          "none"
+        ],
+        "code": "cancel(childErr)",
+        "note": "Причина ребёнка остаётся прежней."
+      },
+      {
+        "nodes": [
+          [
+            "Parent",
+            "cancel(parentErr)",
+            "позднее",
+            7
+          ],
+          [
+            "Child",
+            "Err: Canceled",
+            "Cause: childErr",
+            5
+          ],
+          [
+            "Local",
+            "cancel(childErr)",
+            "первым",
+            6
+          ]
+        ],
+        "links": [
+          "none",
+          "none"
+        ],
+        "code": "// Другой допустимый порядок",
+        "note": "Если локальная отмена первая, сохраняется childErr."
+      }
+    ]
+  },
+  {
+    "id": "send-context-pipeline",
+    "title": "Production pipeline",
+    "alt": "Production pipeline: Producer. Downstream ушёл. Отмена разблокирует",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Producer",
+            "send 4",
+            "выполняется",
+            4
+          ],
+          [
+            "Buffer",
+            "[1, 2, 3]",
+            "len=3 cap=3",
+            6
+          ],
+          [
+            "Consumer",
+            "read",
+            "остановлен",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "select { case out <- value: case <-ctx.Done(): }",
+        "note": "Буфер полон, downstream больше не читает."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "select",
+            "ожидает",
+            6
+          ],
+          [
+            "Buffer",
+            "[1, 2, 3]",
+            "нет места",
+            6
+          ],
+          [
+            "Context",
+            "Done",
+            "открыт",
+            7
+          ]
+        ],
+        "links": [
+          "none",
+          "none"
+        ],
+        "code": "// Ни send, ни Done пока не готовы",
+        "note": "Producer ожидает готовой коммуникации."
+      },
+      {
+        "nodes": [
+          [
+            "Producer",
+            "return Err",
+            "выход",
+            5
+          ],
+          [
+            "Buffer",
+            "[1, 2, 3]",
+            "не изменился",
+            7
+          ],
+          [
+            "Context",
+            "Done",
+            "закрыт",
+            6
+          ]
+        ],
+        "links": [
+          "none",
+          "none"
+        ],
+        "code": "cancel() // ветка <-ctx.Done()",
+        "note": "При отсутствии готовой отправки отмена позволяет выйти."
+      }
+    ]
+  }
+]) {
+ const index=specs.findIndex(s=>s.id===spec.id);
+ if(index<0)throw Error('Unknown Context spec: '+spec.id);
+ specs[index]=spec;
+}
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
