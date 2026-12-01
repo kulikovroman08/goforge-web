@@ -29,6 +29,7 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          node gym/fixture-pool.cjs
           node gym/ci-mode-check.cjs --test
           node gym/ci-mode-check.cjs
       - uses: actions/setup-go@v5
@@ -44,6 +45,8 @@ jobs:
           node --check gym/app.js
           node --check gym/runner.js
           node --check gym/runner-check.cjs
+          node --check gym/core-solutions-check.cjs
+          node --check gym/fixture-pool.cjs
           node --check gym/catalog.js
           node --check gym/theory.js
           node --check gym/quiz-bank.js
