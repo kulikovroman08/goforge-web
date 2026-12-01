@@ -13996,6 +13996,469 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "cancel-worker-why",
+    "title": "Зачем нужен Context",
+    "alt": "Зачем нужен Context: Вызов — Создаёт ctx — Новый ребёнок. Worker — Выполняет work — Конкурентный вызов. Вызов — Продолжается — Не ждёт worker",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Вызов",
+            "Создаёт ctx",
+            "Новый ребёнок",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "WithCancel(parent)",
+        "note": "Новый ребёнок."
+      },
+      {
+        "nodes": [
+          [
+            "Worker",
+            "Выполняет work",
+            "Конкурентный вызов",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "go work(ctx)",
+        "note": "Конкурентный вызов."
+      },
+      {
+        "nodes": [
+          [
+            "Вызов",
+            "Продолжается",
+            "Не ждёт worker",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "return cancel, done",
+        "note": "Не ждёт worker."
+      }
+    ]
+  },
+  {
+    "id": "cancel-worker-interface",
+    "title": "Интерфейс Context",
+    "alt": "Интерфейс Context: Background — Done: nil — Не отменяется. Child — Done: open — Ожидание сигнала. Child — Done: closed — Err: Canceled",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Background",
+            "Done: nil",
+            "Не отменяется",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "context.Background()",
+        "note": "Не отменяется."
+      },
+      {
+        "nodes": [
+          [
+            "Child",
+            "Done: open",
+            "Ожидание сигнала",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "ctx.Done()",
+        "note": "Ожидание сигнала."
+      },
+      {
+        "nodes": [
+          [
+            "Child",
+            "Done: closed",
+            "Err: Canceled",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "ctx.Err()",
+        "note": "Err: Canceled."
+      }
+    ]
+  },
+  {
+    "id": "cancel-worker-derive",
+    "title": "WithCancel и наследование",
+    "alt": "WithCancel и наследование: Parent — Активен — Deadline и Value. Child — Активен — Свой сигнал. Child — Отменён — Parent активен",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Parent",
+            "Активен",
+            "Deadline и Value",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "WithCancel(parent)",
+        "note": "Deadline и Value."
+      },
+      {
+        "nodes": [
+          [
+            "Child",
+            "Активен",
+            "Свой сигнал",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "work(ctx)",
+        "note": "Свой сигнал."
+      },
+      {
+        "nodes": [
+          [
+            "Child",
+            "Отменён",
+            "Parent активен",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "cancel()",
+        "note": "Parent активен."
+      }
+    ]
+  },
+  {
+    "id": "cancel-worker-tree",
+    "title": "Дерево контекстов",
+    "alt": "Дерево контекстов: Активен — Активен — Активен. Активен — Отменён — Активен. Отменён — Отменён — Отменён",
+    "frames": [
+      {
+        "tree": [
+          "Активен",
+          "Активен",
+          "Активен"
+        ],
+        "code": "// исходное состояние",
+        "note": "Все три узла активны."
+      },
+      {
+        "tree": [
+          "Активен",
+          "Отменён",
+          "Активен"
+        ],
+        "code": "stopA()",
+        "note": "Отмена A не затрагивает B и родителя."
+      },
+      {
+        "tree": [
+          "Отменён",
+          "Отменён",
+          "Отменён"
+        ],
+        "code": "stopParent()",
+        "note": "Отмена родителя затрагивает обе ветки."
+      }
+    ]
+  },
+  {
+    "id": "cancel-worker-cooperative",
+    "title": "CancelFunc и кооперативный выход",
+    "alt": "CancelFunc и кооперативный выход: Worker — Работает — Done открыт. CancelFunc — Отмена — Worker ещё работает. Worker — Выходит — После очистки",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Worker",
+            "Работает",
+            "Done открыт",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "work(ctx)",
+        "note": "Done открыт."
+      },
+      {
+        "nodes": [
+          [
+            "CancelFunc",
+            "Отмена",
+            "Worker ещё работает",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "cancel()",
+        "note": "Worker ещё работает."
+      },
+      {
+        "nodes": [
+          [
+            "Worker",
+            "Выходит",
+            "После очистки",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "return",
+        "note": "После очистки."
+      }
+    ]
+  },
+  {
+    "id": "cancel-worker-signals",
+    "title": "Два сигнала: отмена и завершение",
+    "alt": "Два сигнала: отмена и завершение: ctx.Done — Открыт — done открыт. ctx.Done — Закрыт — done открыт. done — Закрыт — work вернулся",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "ctx.Done",
+            "Открыт",
+            "done открыт",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "work(ctx)",
+        "note": "done открыт."
+      },
+      {
+        "nodes": [
+          [
+            "ctx.Done",
+            "Закрыт",
+            "done открыт",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "cancel()",
+        "note": "done открыт."
+      },
+      {
+        "nodes": [
+          [
+            "done",
+            "Закрыт",
+            "work вернулся",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "<-done",
+        "note": "work вернулся."
+      }
+    ]
+  },
+  {
+    "id": "cancel-worker-defer",
+    "title": "Порядок defer и владение",
+    "alt": "Порядок defer и владение: Stack — close(done) — Первый defer. Stack — cancel() сверху — Второй defer. Cleanup — cancel() — Затем close(done)",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Stack",
+            "close(done)",
+            "Первый defer",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "defer close(done)",
+        "note": "Первый defer."
+      },
+      {
+        "nodes": [
+          [
+            "Stack",
+            "cancel() сверху",
+            "Второй defer",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "defer cancel()",
+        "note": "Второй defer."
+      },
+      {
+        "nodes": [
+          [
+            "Cleanup",
+            "cancel()",
+            "Затем close(done)",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "return",
+        "note": "Затем close(done)."
+      }
+    ]
+  },
+  {
+    "id": "cancel-worker-internals",
+    "title": "Устройство cancelCtx в Go 1.23",
+    "alt": "Устройство cancelCtx в Go 1.23: cancelCtx — children: A — Регистрация. cancelCtx — err: Canceled — Под Mutex. cancelCtx — children: nil — Дети отменены",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "cancelCtx",
+            "children: A",
+            "Регистрация",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "propagateCancel",
+        "note": "Регистрация."
+      },
+      {
+        "nodes": [
+          [
+            "cancelCtx",
+            "err: Canceled",
+            "Под Mutex",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "c.cancel(...)",
+        "note": "Под Mutex."
+      },
+      {
+        "nodes": [
+          [
+            "cancelCtx",
+            "children: nil",
+            "Дети отменены",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "removeChild(...)",
+        "note": "Дети отменены."
+      }
+    ]
+  },
+  {
+    "id": "cancel-worker-production",
+    "title": "Context в production",
+    "alt": "Context в production: HTTP — ctx — Передача в service. Repository — ctx — Вызов зависимости. Shutdown — Отмена — Ограниченный join",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "HTTP",
+            "ctx",
+            "Передача в service",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "service(ctx)",
+        "note": "Передача в service."
+      },
+      {
+        "nodes": [
+          [
+            "Repository",
+            "ctx",
+            "Вызов зависимости",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "QueryContext(ctx, ...)",
+        "note": "Вызов зависимости."
+      },
+      {
+        "nodes": [
+          [
+            "Shutdown",
+            "Отмена",
+            "Ограниченный join",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "select { ... }",
+        "note": "Ограниченный join."
+      }
+    ]
+  },
+  {
+    "id": "cancel-worker-practice",
+    "title": "Практика и интервью",
+    "alt": "Практика и интервью: Test — started — Worker запущен. Test — cancel — Worker ждёт release. Test — release — Worker может выйти. Test — done closed — Join завершён",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Test",
+            "started",
+            "Worker запущен",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "<-started",
+        "note": "Worker запущен."
+      },
+      {
+        "nodes": [
+          [
+            "Test",
+            "cancel",
+            "Worker ждёт release",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "cancel()",
+        "note": "Worker ждёт release."
+      },
+      {
+        "nodes": [
+          [
+            "Test",
+            "release",
+            "Worker может выйти",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "close(release)",
+        "note": "Worker может выйти."
+      },
+      {
+        "nodes": [
+          [
+            "Test",
+            "done closed",
+            "Join завершён",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "<-done",
+        "note": "Join завершён."
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -14065,6 +14528,11 @@ function raster(font,spec,i){
  for(let j=0;j<5;j++){rounded(225+j*30,123,26,24,4,2);if(j<q.remaining)rounded(226+j*30,124,24,22,3,5);}
  text(q.owner==='CAS'?'CAS':'Lock: '+q.owner,225,176,14,col,150,true);
  if(q.owner==='G1'||q.owner==='G2'){const x=q.owner==='G1'?202:387;line(x,130,x+11,130,col);}
+ }else if(f.tree){
+ const [parent,left,right]=f.tree;
+ const draw=(x,y,w,label,state)=>{const col=state==='Отменён'?6:5;rounded(x,y,w,46,7,col);rounded(x+1,y+1,w-2,44,6,1);text(label,x+5,y+19,16,4,w-10,true);text(state,x+5,y+38,15,col,w-10,true)};
+ line(300,112,300,126,parent==='Отменён'?6:7);line(150,126,450,126,parent==='Отменён'?6:7);line(150,126,150,140,left==='Отменён'?6:7);line(450,126,450,140,right==='Отменён'?6:7);
+ draw(210,66,180,'Parent',parent);draw(60,140,180,'Child A',left);draw(360,140,180,'Child B',right);
  }else if(f.once){
  const o=f.once,col=o.phase==='Ошибка'||o.phase==='Panic'?6:o.done?5:4;
  for(let k=0;k<2;k++){
@@ -14221,5 +14689,5 @@ if(typeof require==='function'&&require.main===module){
  const prefix=process.argv[3];
  const selected=prefix?specs.filter(s=>s.id.startsWith(prefix)):specs;
  if(!selected.length)throw Error('No matching specs: '+prefix);
- for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once|quota)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once|quota)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once|quota|cancel-worker)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once|quota|cancel-worker)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
