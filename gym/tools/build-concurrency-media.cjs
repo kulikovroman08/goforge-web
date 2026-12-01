@@ -13460,6 +13460,542 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "quota-why",
+    "title": "Зачем защищать квоту",
+    "alt": "Зачем защищать квоту: Два запроса претендуют на один остаток. Первый участник проверяет квоту под lock. Резервируем четыре единицы. Второй видит остаток 1 и получает отказ.",
+    "frames": [
+      {
+        "quota": {
+          "remaining": 5,
+          "g1": "Reserve(4)",
+          "g2": "Reserve(4)",
+          "owner": "Свободен"
+        },
+        "code": "q := NewQuotaStore(5)",
+        "note": "Два запроса претендуют на один остаток."
+      },
+      {
+        "quota": {
+          "remaining": 5,
+          "g1": "проверка: 4 <= 5",
+          "g2": "ждёт",
+          "owner": "G1"
+        },
+        "code": "q.mu.Lock()",
+        "note": "Первый участник проверяет квоту под lock."
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "true",
+          "g2": "ждёт",
+          "owner": "G1"
+        },
+        "code": "q.remaining -= amount",
+        "note": "Резервируем четыре единицы."
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "true",
+          "g2": "false",
+          "owner": "G2"
+        },
+        "code": "if amount > q.remaining { return false }",
+        "note": "Второй видит остаток 1 и получает отказ."
+      }
+    ]
+  },
+  {
+    "id": "quota-invariant",
+    "title": "Инвариант и границы контракта",
+    "alt": "Инвариант и границы контракта: Отрицательный лимит нормализуется в ноль. Нулевой запрос отклоняем без изменения. Отрицательный запрос не должен увеличивать квоту. Резервирование всего остатка допустимо.",
+    "frames": [
+      {
+        "quota": {
+          "remaining": 0,
+          "g1": "limit=-1",
+          "g2": "-",
+          "owner": "Свободен"
+        },
+        "code": "if limit < 0 { limit = 0 }",
+        "note": "Отрицательный лимит нормализуется в ноль."
+      },
+      {
+        "quota": {
+          "remaining": 5,
+          "g1": "amount=0: false",
+          "g2": "-",
+          "owner": "Свободен"
+        },
+        "code": "if amount <= 0 { return false }",
+        "note": "Нулевой запрос отклоняем без изменения."
+      },
+      {
+        "quota": {
+          "remaining": 5,
+          "g1": "amount=-2: false",
+          "g2": "-",
+          "owner": "Свободен"
+        },
+        "code": "if amount <= 0 { return false }",
+        "note": "Отрицательный запрос не должен увеличивать квоту."
+      },
+      {
+        "quota": {
+          "remaining": 0,
+          "g1": "amount=5: true",
+          "g2": "-",
+          "owner": "G1"
+        },
+        "code": "q.remaining -= amount",
+        "note": "Резервирование всего остатка допустимо."
+      }
+    ]
+  },
+  {
+    "id": "quota-race",
+    "title": "Check-then-act и логическая гонка",
+    "alt": "Check-then-act и логическая гонка: G1 проверила остаток и затем отпускает lock. G2 проверяет тот же остаток. G1 выполняет действие по старой проверке. G2 нарушает инвариант: остаток -3.",
+    "frames": [
+      {
+        "quota": {
+          "remaining": 5,
+          "g1": "check: true",
+          "g2": "готова",
+          "owner": "G1"
+        },
+        "code": "enough := amount <= q.remaining",
+        "note": "G1 проверила остаток и затем отпускает lock."
+      },
+      {
+        "quota": {
+          "remaining": 5,
+          "g1": "enough=true",
+          "g2": "check: true",
+          "owner": "G2"
+        },
+        "code": "enough := amount <= q.remaining",
+        "note": "G2 проверяет тот же остаток."
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "вычла 4",
+          "g2": "enough=true",
+          "owner": "G1"
+        },
+        "code": "q.remaining -= amount",
+        "note": "G1 выполняет действие по старой проверке."
+      },
+      {
+        "quota": {
+          "remaining": -3,
+          "g1": "true",
+          "g2": "вычла 4",
+          "owner": "G2"
+        },
+        "code": "q.remaining -= amount",
+        "note": "G2 нарушает инвариант: остаток -3."
+      }
+    ]
+  },
+  {
+    "id": "quota-critical",
+    "title": "Одна критическая секция",
+    "alt": "Одна критическая секция: Только G1 проверяет общий остаток. Между проверкой и записью lock остаётся захвачен. Инвариант сохранён до Unlock. G2 видит изменённый остаток.",
+    "frames": [
+      {
+        "quota": {
+          "remaining": 5,
+          "g1": "Lock получен",
+          "g2": "ждёт Lock",
+          "owner": "G1"
+        },
+        "code": "q.mu.Lock()",
+        "note": "Только G1 проверяет общий остаток."
+      },
+      {
+        "quota": {
+          "remaining": 5,
+          "g1": "amount=4: можно",
+          "g2": "ждёт Lock",
+          "owner": "G1"
+        },
+        "code": "if amount > q.remaining { return false }",
+        "note": "Между проверкой и записью lock остаётся захвачен."
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "true",
+          "g2": "ждёт Lock",
+          "owner": "G1"
+        },
+        "code": "q.remaining -= amount",
+        "note": "Инвариант сохранён до Unlock."
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "Unlock",
+          "g2": "проверка: false",
+          "owner": "G2"
+        },
+        "code": "// следующий Lock",
+        "note": "G2 видит изменённый остаток."
+      }
+    ]
+  },
+  {
+    "id": "quota-snapshot",
+    "title": "Remaining — снимок, не разрешение",
+    "alt": "Remaining — снимок, не разрешение: G1 получает корректный снимок. G2 расходует ресурс после чтения G1. Старая информация не является разрешением.",
+    "frames": [
+      {
+        "quota": {
+          "remaining": 5,
+          "g1": "Remaining -> 5",
+          "g2": "готова",
+          "owner": "G1"
+        },
+        "code": "q.Remaining()",
+        "note": "G1 получает корректный снимок."
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "снимок: 5",
+          "g2": "Reserve(4): true",
+          "owner": "G2"
+        },
+        "code": "q.ReserveQuota(4)",
+        "note": "G2 расходует ресурс после чтения G1."
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "Reserve(4): false",
+          "g2": "готова",
+          "owner": "G1"
+        },
+        "code": "q.ReserveQuota(4)",
+        "note": "Старая информация не является разрешением."
+      }
+    ]
+  },
+  {
+    "id": "quota-memory",
+    "title": "Mutex и Go Memory Model",
+    "alt": "Mutex и Go Memory Model: Запись упорядочена перед последующим чтением. Оба участника используют один mutex. Копирование не сохраняет общий протокол.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "G1",
+            "remaining = 1",
+            "до Unlock",
+            5
+          ],
+          [
+            "Mutex",
+            "Unlock -> Lock",
+            "synchronizes-before",
+            5
+          ],
+          [
+            "G2",
+            "читает 1",
+            "после Lock",
+            5
+          ]
+        ],
+        "code": "// happens-before",
+        "note": "Запись упорядочена перед последующим чтением.",
+        "links": [
+          "arrow",
+          "arrow"
+        ]
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "Unlock",
+          "g2": "Lock; видит 1",
+          "owner": "G2"
+        },
+        "code": "q.mu.Lock()",
+        "note": "Оба участника используют один mutex."
+      },
+      {
+        "nodes": [
+          [
+            "Копия A",
+            "Mutex A",
+            "независимый lock",
+            6
+          ],
+          [
+            "Копия B",
+            "Mutex B",
+            "не общий протокол",
+            6
+          ]
+        ],
+        "code": "// не копировать после использования",
+        "note": "Копирование не сохраняет общий протокол.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "quota-cas",
+    "title": "Mutex против CAS-loop",
+    "alt": "Mutex против CAS-loop: Обе G рассчитывают новый остаток 1. G1 успешно резервирует ресурс. G2 не изменяет устаревшее состояние. Повторная проверка отклоняет запрос.",
+    "frames": [
+      {
+        "quota": {
+          "remaining": 5,
+          "g1": "Load=5",
+          "g2": "Load=5",
+          "owner": "CAS"
+        },
+        "code": "old := x.Load()",
+        "note": "Обе G рассчитывают новый остаток 1."
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "CAS(5,1): true",
+          "g2": "old=5",
+          "owner": "CAS"
+        },
+        "code": "x.CompareAndSwap(5, 1)",
+        "note": "G1 успешно резервирует ресурс."
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "true",
+          "g2": "CAS(5,1): false",
+          "owner": "CAS"
+        },
+        "code": "x.CompareAndSwap(5, 1)",
+        "note": "G2 не изменяет устаревшее состояние."
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "true",
+          "g2": "Load=1: false",
+          "owner": "CAS"
+        },
+        "code": "if amount > old { return false }",
+        "note": "Повторная проверка отклоняет запрос."
+      }
+    ]
+  },
+  {
+    "id": "quota-distributed",
+    "title": "Локальная и распределённая квота",
+    "alt": "Локальная и распределённая квота: Локальные lock не координируются между процессами. Суммарно допущено 8 при общем лимите 5. Общий источник истины проверяет условие атомарно.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Реплика A",
+            "remaining=5",
+            "свой mutex",
+            6
+          ],
+          [
+            "Реплика B",
+            "remaining=5",
+            "свой mutex",
+            6
+          ]
+        ],
+        "code": "// локальные копии",
+        "note": "Локальные lock не координируются между процессами.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Реплика A",
+            "Reserve(4): true",
+            "остаток 1",
+            6
+          ],
+          [
+            "Реплика B",
+            "Reserve(4): true",
+            "остаток 1",
+            6
+          ]
+        ],
+        "code": "// общий лимит нарушен",
+        "note": "Суммарно допущено 8 при общем лимите 5.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "A / B",
+            "Условный UPDATE",
+            "одна запись",
+            4
+          ],
+          [
+            "PostgreSQL",
+            "remaining=1",
+            "один успех",
+            5
+          ]
+        ],
+        "code": "UPDATE ... WHERE remaining >= $1",
+        "note": "Общий источник истины проверяет условие атомарно.",
+        "links": [
+          "arrow"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "quota-production",
+    "title": "Границы резервирования в production",
+    "alt": "Границы резервирования в production: Сначала пытаемся зарезервировать ресурс. Квота уже уменьшена. Ошибка RPC сама по себе не возвращает квоту. Сначала определяем семантику восстановления.",
+    "frames": [
+      {
+        "quota": {
+          "remaining": 5,
+          "g1": "Reserve(4)",
+          "g2": "-",
+          "owner": "Свободен"
+        },
+        "code": "q.ReserveQuota(4)",
+        "note": "Сначала пытаемся зарезервировать ресурс."
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "true",
+          "g2": "-",
+          "owner": "G1"
+        },
+        "code": "q.remaining -= amount",
+        "note": "Квота уже уменьшена."
+      },
+      {
+        "nodes": [
+          [
+            "Резервирование",
+            "Успех",
+            "остаток 1",
+            5
+          ],
+          [
+            "Внешний RPC",
+            "Ошибка",
+            "нужна политика",
+            6
+          ]
+        ],
+        "code": "// операция после Unlock",
+        "note": "Ошибка RPC сама по себе не возвращает квоту.",
+        "links": [
+          "arrow"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "Контракт задачи",
+            "Только Reserve",
+            "без Release",
+            5
+          ],
+          [
+            "Production",
+            "Компенсация / retry",
+            "отдельный контракт",
+            4
+          ]
+        ],
+        "code": "// не расширяем API упражнения",
+        "note": "Сначала определяем семантику восстановления.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "quota-practice",
+    "title": "Практика и интервью QuotaStore",
+    "alt": "Практика и интервью QuotaStore: Оба запроса конкурентны. Один допустимый результат: ровно один успех. Тестируем бизнес-инвариант, а не порядок G. Нужны оба вида проверки.",
+    "frames": [
+      {
+        "quota": {
+          "remaining": 5,
+          "g1": "Reserve(4)",
+          "g2": "Reserve(4)",
+          "owner": "Свободен"
+        },
+        "code": "q := NewQuotaStore(5)",
+        "note": "Оба запроса конкурентны."
+      },
+      {
+        "quota": {
+          "remaining": 1,
+          "g1": "true",
+          "g2": "false",
+          "owner": "Свободен"
+        },
+        "code": "// после Wait",
+        "note": "Один допустимый результат: ровно один успех."
+      },
+      {
+        "nodes": [
+          [
+            "Инвариант",
+            "remaining >= 0",
+            "проверка результата",
+            5
+          ],
+          [
+            "Баланс",
+            "initial - reserved",
+            "равен remaining",
+            5
+          ]
+        ],
+        "code": "// проверяем сумму успешных резервов",
+        "note": "Тестируем бизнес-инвариант, а не порядок G.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "go test -race",
+            "Data race",
+            "исполненные пути",
+            5
+          ],
+          [
+            "Тест инварианта",
+            "Логическая гонка",
+            "отдельная проверка",
+            5
+          ]
+        ],
+        "code": "go test -race ./...",
+        "note": "Нужны оба вида проверки.",
+        "links": []
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -13515,7 +14051,21 @@ function raster(font,spec,i){
  text(spec.title,18,29,21,3,500);text((i+1)+'/'+spec.frames.length,535,28,16,7,48,true);
  rect(18,43,564,1,2);
  for(let k=0;k<spec.frames.length;k++)rounded(18+k*32,51,26,4,2,k<=i?4:2);
- if(f.once){
+ if(f.quota){
+ const q=f.quota,col=q.remaining<0?6:5;
+ for(let k=0;k<2;k++){
+ const x=k?400:18,active=q.owner===(k?'G2':'G1');
+ rounded(x,75,182,108,8,active?5:2);rounded(x+1,76,180,106,7,1);
+ text(k?'G2':'G1',x+12,99,18,4,158);
+ text(k?q.g2:q.g1,x+8,141,15,3,166,true);
+ }
+ rounded(215,65,170,127,8,col);rounded(216,66,168,125,7,1);
+ text('remaining',225,85,17,4,150,true);
+ text(String(q.remaining),225,112,24,col,150,true);
+ for(let j=0;j<5;j++){rounded(225+j*30,123,26,24,4,2);if(j<q.remaining)rounded(226+j*30,124,24,22,3,5);}
+ text(q.owner==='CAS'?'CAS':'Lock: '+q.owner,225,176,14,col,150,true);
+ if(q.owner==='G1'||q.owner==='G2'){const x=q.owner==='G1'?202:387;line(x,130,x+11,130,col);}
+ }else if(f.once){
  const o=f.once,col=o.phase==='Ошибка'||o.phase==='Panic'?6:o.done?5:4;
  for(let k=0;k<2;k++){
  const x=k?400:18;
@@ -13671,5 +14221,5 @@ if(typeof require==='function'&&require.main===module){
  const prefix=process.argv[3];
  const selected=prefix?specs.filter(s=>s.id.startsWith(prefix)):specs;
  if(!selected.length)throw Error('No matching specs: '+prefix);
- for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once|quota)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once|quota)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
