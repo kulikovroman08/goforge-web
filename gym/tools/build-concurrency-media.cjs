@@ -12279,6 +12279,596 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "atomic-counter-why",
+    "title": "Зачем нужен атомарный счётчик",
+    "alt": "Зачем нужен атомарный счётчик: Две горутины обновляют один счётчик. Один допустимый порядок: G1 прибавляет 2. G2 прибавляет 3 к уже обновлённому числу. После обоих завершений получаем 5.",
+    "frames": [
+      {
+        "atomic": {
+          "shared": 0,
+          "g1": "Add(2)",
+          "g2": "Add(3)",
+          "active": ""
+        },
+        "code": "var c AtomicCounter",
+        "note": "Две горутины обновляют один счётчик."
+      },
+      {
+        "atomic": {
+          "shared": 2,
+          "g1": "return 2",
+          "g2": "Add(3)",
+          "active": "G1"
+        },
+        "code": "c.Add(2)",
+        "note": "Один допустимый порядок: G1 прибавляет 2."
+      },
+      {
+        "atomic": {
+          "shared": 5,
+          "g1": "return 2",
+          "g2": "return 5",
+          "active": "G2"
+        },
+        "code": "c.Add(3)",
+        "note": "G2 прибавляет 3 к уже обновлённому числу."
+      },
+      {
+        "atomic": {
+          "shared": 5,
+          "g1": "Завершена",
+          "g2": "Завершена",
+          "active": ""
+        },
+        "code": "c.Value()",
+        "note": "После обоих завершений получаем 5."
+      }
+    ]
+  },
+  {
+    "id": "atomic-counter-increment",
+    "title": "Почему counter++ не атомарен",
+    "alt": "Почему counter++ не атомарен: Обе G могут прочитать старое значение. Вычисление происходит на локальных значениях. Первая запись изменяет общее число. Вторая запись теряет обновление; это пример data race.",
+    "frames": [
+      {
+        "atomic": {
+          "shared": 10,
+          "g1": "читает 10",
+          "g2": "читает 10",
+          "active": ""
+        },
+        "code": "// counter++",
+        "note": "Обе G могут прочитать старое значение."
+      },
+      {
+        "atomic": {
+          "shared": 10,
+          "g1": "локально 11",
+          "g2": "локально 11",
+          "active": ""
+        },
+        "code": "// old + 1",
+        "note": "Вычисление происходит на локальных значениях."
+      },
+      {
+        "atomic": {
+          "shared": 11,
+          "g1": "записала 11",
+          "g2": "локально 11",
+          "active": "G1"
+        },
+        "code": "// counter = 11",
+        "note": "Первая запись изменяет общее число."
+      },
+      {
+        "atomic": {
+          "shared": 11,
+          "g1": "завершена",
+          "g2": "записала 11",
+          "active": "G2"
+        },
+        "code": "// counter = 11",
+        "note": "Вторая запись теряет обновление; это пример data race."
+      }
+    ]
+  },
+  {
+    "id": "atomic-counter-lost",
+    "title": "Load + Store: логическая гонка",
+    "alt": "Load + Store: логическая гонка: Два атомарных Load прочитали 10. G1 записывает 11. G2 записывает то же число: итог 11, а не 12. Два Add сохраняют оба обновления; старт был 10.",
+    "frames": [
+      {
+        "atomic": {
+          "shared": 10,
+          "g1": "Load: 10",
+          "g2": "Load: 10",
+          "active": ""
+        },
+        "code": "old := value.Load()",
+        "note": "Два атомарных Load прочитали 10."
+      },
+      {
+        "atomic": {
+          "shared": 11,
+          "g1": "Store(11)",
+          "g2": "old=10",
+          "active": "G1"
+        },
+        "code": "value.Store(old + 1)",
+        "note": "G1 записывает 11."
+      },
+      {
+        "atomic": {
+          "shared": 11,
+          "g1": "готова",
+          "g2": "Store(11)",
+          "active": "G2"
+        },
+        "code": "value.Store(old + 1)",
+        "note": "G2 записывает то же число: итог 11, а не 12."
+      },
+      {
+        "atomic": {
+          "shared": 12,
+          "g1": "Add -> 11",
+          "g2": "Add -> 12",
+          "active": "G2"
+        },
+        "code": "// другой сценарий: два Add(1)",
+        "note": "Два Add сохраняют оба обновления; старт был 10."
+      }
+    ]
+  },
+  {
+    "id": "atomic-counter-types",
+    "title": "Пакет sync/atomic",
+    "alt": "Пакет sync/atomic: Тип операции выбираем по смыслу данных. Изменения объекта требуют собственного протокола. Для упражнения используем типизированное число.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "atomic.Int64",
+            "Число",
+            "Add / Load",
+            5
+          ],
+          [
+            "atomic.Bool",
+            "Флаг",
+            "Store / Load",
+            4
+          ],
+          [
+            "atomic.Pointer",
+            "Указатель",
+            "публикация",
+            4
+          ]
+        ],
+        "code": "// sync/atomic",
+        "note": "Тип операции выбираем по смыслу данных.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Pointer",
+            "Атомарная ссылка",
+            "публикация",
+            5
+          ],
+          [
+            "Объект",
+            "Изменяемые поля",
+            "нужна защита",
+            6
+          ]
+        ],
+        "code": "// атомарная ссылка != атомарный объект",
+        "note": "Изменения объекта требуют собственного протокола.",
+        "links": [
+          "arrow"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "AtomicCounter",
+            "atomic.Int64",
+            "одна переменная",
+            5
+          ],
+          [
+            "API",
+            "Add / Value",
+            "без unsafe",
+            5
+          ]
+        ],
+        "code": "type AtomicCounter struct { value atomic.Int64 }",
+        "note": "Для упражнения используем типизированное число.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "atomic-counter-int64",
+    "title": "atomic.Int64 и zero value",
+    "alt": "atomic.Int64 и zero value: Zero value уже готов: Load возвращает 0. Детали типа Go 1.23; не публичные поля. Копия не продолжает обновлять исходный счётчик. Используем указатель, не копируем значение.",
+    "frames": [
+      {
+        "atomic": {
+          "shared": 0,
+          "g1": "Value()",
+          "g2": "нет работы",
+          "active": "G1"
+        },
+        "code": "var c AtomicCounter",
+        "note": "Zero value уже готов: Load возвращает 0."
+      },
+      {
+        "nodes": [
+          [
+            "Int64",
+            "noCopy / align64",
+            "внутренние маркеры",
+            4
+          ],
+          [
+            "v",
+            "int64",
+            "атомарный доступ",
+            5
+          ]
+        ],
+        "code": "// src/sync/atomic/type.go",
+        "note": "Детали типа Go 1.23; не публичные поля.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Оригинал",
+            "value=7",
+            "один счётчик",
+            5
+          ],
+          [
+            "Копия",
+            "value=7",
+            "отдельное состояние",
+            6
+          ]
+        ],
+        "code": "// не копировать после первого использования",
+        "note": "Копия не продолжает обновлять исходный счётчик.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Метод",
+            "*AtomicCounter",
+            "pointer receiver",
+            5
+          ],
+          [
+            "go vet",
+            "copylocks",
+            "помощь проверки",
+            4
+          ]
+        ],
+        "code": "func (c *AtomicCounter) Value() int64",
+        "note": "Используем указатель, не копируем значение.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "atomic-counter-ops",
+    "title": "Add, Load, Store и Swap",
+    "alt": "Add, Load, Store и Swap: Store заменяет значение и ничего не возвращает. Add возвращает новое число. Swap возвращает прежнее число и записывает 0. Load возвращает снимок, не меняя значение.",
+    "frames": [
+      {
+        "atomic": {
+          "shared": 10,
+          "g1": "Store(10)",
+          "g2": "-",
+          "active": "G1"
+        },
+        "code": "x.Store(10)",
+        "note": "Store заменяет значение и ничего не возвращает."
+      },
+      {
+        "atomic": {
+          "shared": 7,
+          "g1": "Add(-3) -> 7",
+          "g2": "-",
+          "active": "G1"
+        },
+        "code": "a := x.Add(-3)",
+        "note": "Add возвращает новое число."
+      },
+      {
+        "atomic": {
+          "shared": 0,
+          "g1": "Swap(0) -> 7",
+          "g2": "-",
+          "active": "G1"
+        },
+        "code": "b := x.Swap(0)",
+        "note": "Swap возвращает прежнее число и записывает 0."
+      },
+      {
+        "atomic": {
+          "shared": 0,
+          "g1": "Load -> 0",
+          "g2": "-",
+          "active": "G1"
+        },
+        "code": "c := x.Load()",
+        "note": "Load возвращает снимок, не меняя значение."
+      }
+    ]
+  },
+  {
+    "id": "atomic-counter-cas",
+    "title": "CompareAndSwap и повтор попытки",
+    "alt": "CompareAndSwap и повтор попытки: Две G готовят разные обновления. G1 успешно меняет 10 на 12. Ожидание G2 устарело; записи нет. G2 перечитывает число и пересчитывает next. Повтор успешен; оба прибавления сохранены.",
+    "frames": [
+      {
+        "atomic": {
+          "shared": 10,
+          "g1": "old=10,next=12",
+          "g2": "old=10,next=13",
+          "active": ""
+        },
+        "code": "old := x.Load()",
+        "note": "Две G готовят разные обновления."
+      },
+      {
+        "atomic": {
+          "shared": 12,
+          "g1": "CAS(10,12): true",
+          "g2": "old=10",
+          "active": "G1"
+        },
+        "code": "x.CompareAndSwap(10, 12)",
+        "note": "G1 успешно меняет 10 на 12."
+      },
+      {
+        "atomic": {
+          "shared": 12,
+          "g1": "готова",
+          "g2": "CAS(10,13): false",
+          "active": "G2"
+        },
+        "code": "x.CompareAndSwap(10, 13)",
+        "note": "Ожидание G2 устарело; записи нет."
+      },
+      {
+        "atomic": {
+          "shared": 12,
+          "g1": "готова",
+          "g2": "old=12,next=15",
+          "active": "G2"
+        },
+        "code": "old := x.Load()",
+        "note": "G2 перечитывает число и пересчитывает next."
+      },
+      {
+        "atomic": {
+          "shared": 15,
+          "g1": "return 12",
+          "g2": "CAS(12,15): true",
+          "active": "G2"
+        },
+        "code": "x.CompareAndSwap(12, 15)",
+        "note": "Повтор успешен; оба прибавления сохранены."
+      }
+    ]
+  },
+  {
+    "id": "atomic-counter-memory",
+    "title": "Go Memory Model и sequential consistency",
+    "alt": "Go Memory Model и sequential consistency: Наблюдаемая атомарная публикация упорядочивает доступы. Операции ведут себя как единый согласованный порядок. Несколько атомарных полей не гарантируют целый снимок.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "G1",
+            "Данные готовы",
+            "до Store",
+            5
+          ],
+          [
+            "ready",
+            "Store(true)",
+            "публикация",
+            5
+          ],
+          [
+            "G2",
+            "Load -> true",
+            "наблюдает Store",
+            5
+          ]
+        ],
+        "code": "// happens-before",
+        "note": "Наблюдаемая атомарная публикация упорядочивает доступы.",
+        "links": [
+          "arrow",
+          "arrow"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "G1",
+            "x.Store(1)",
+            "атомарно",
+            5
+          ],
+          [
+            "G2",
+            "x.Load() -> 1",
+            "наблюдает запись",
+            5
+          ]
+        ],
+        "code": "// sequential consistency",
+        "note": "Операции ведут себя как единый согласованный порядок.",
+        "links": [
+          "arrow"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "Поле x",
+            "Load -> 1",
+            "отдельная операция",
+            4
+          ],
+          [
+            "Поле y",
+            "Load -> 0",
+            "другая операция",
+            6
+          ]
+        ],
+        "code": "// два Load != транзакция",
+        "note": "Несколько атомарных полей не гарантируют целый снимок.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "atomic-counter-production",
+    "title": "Atomic или Mutex в production",
+    "alt": "Atomic или Mutex в production: Обе проверки разрешили вход. Первый запрос занимает последнее место. Второй тоже проходит: лимит нарушен. Атомарность числа не равна атомарности бизнес-логики.",
+    "frames": [
+      {
+        "atomic": {
+          "shared": 9,
+          "g1": "Load: 9 < 10",
+          "g2": "Load: 9 < 10",
+          "active": ""
+        },
+        "code": "if active.Load() < limit {",
+        "note": "Обе проверки разрешили вход."
+      },
+      {
+        "atomic": {
+          "shared": 10,
+          "g1": "Add -> 10",
+          "g2": "проверка прошла",
+          "active": "G1"
+        },
+        "code": "active.Add(1)",
+        "note": "Первый запрос занимает последнее место."
+      },
+      {
+        "atomic": {
+          "shared": 11,
+          "g1": "допущен",
+          "g2": "Add -> 11",
+          "active": "G2"
+        },
+        "code": "active.Add(1)",
+        "note": "Второй тоже проходит: лимит нарушен."
+      },
+      {
+        "nodes": [
+          [
+            "Один счётчик",
+            "Add / CAS",
+            "независимое состояние",
+            5
+          ],
+          [
+            "Инвариант",
+            "Mutex / semaphore",
+            "единый допуск",
+            5
+          ]
+        ],
+        "code": "// выбираем по контракту",
+        "note": "Атомарность числа не равна атомарности бизнес-логики.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "atomic-counter-practice",
+    "title": "Самостоятельная практика AtomicCounter",
+    "alt": "Самостоятельная практика AtomicCounter: Проверяем нулевое значение. Один допустимый порядок конкурентных Add. После обоих обновлений итог 5. Отрицательная delta разрешена. Проверяем контракт и конкурентное выполнение.",
+    "frames": [
+      {
+        "atomic": {
+          "shared": 0,
+          "g1": "Value -> 0",
+          "g2": "-",
+          "active": "G1"
+        },
+        "code": "var c AtomicCounter",
+        "note": "Проверяем нулевое значение."
+      },
+      {
+        "atomic": {
+          "shared": 2,
+          "g1": "Add(2) -> 2",
+          "g2": "Add(3)",
+          "active": "G1"
+        },
+        "code": "c.Add(2)",
+        "note": "Один допустимый порядок конкурентных Add."
+      },
+      {
+        "atomic": {
+          "shared": 5,
+          "g1": "готова",
+          "g2": "Add(3) -> 5",
+          "active": "G2"
+        },
+        "code": "c.Add(3)",
+        "note": "После обоих обновлений итог 5."
+      },
+      {
+        "atomic": {
+          "shared": 4,
+          "g1": "Add(-1) -> 4",
+          "g2": "готова",
+          "active": "G1"
+        },
+        "code": "c.Add(-1)",
+        "note": "Отрицательная delta разрешена."
+      },
+      {
+        "nodes": [
+          [
+            "Тесты",
+            "Итог после Wait",
+            "не порядок запуска",
+            5
+          ],
+          [
+            "go test -race",
+            "Data race",
+            "не логические гонки",
+            5
+          ]
+        ],
+        "code": "go test -race ./...",
+        "note": "Проверяем контракт и конкурентное выполнение.",
+        "links": []
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -12334,7 +12924,20 @@ function raster(font,spec,i){
  text(spec.title,18,29,21,3,500);text((i+1)+'/'+spec.frames.length,535,28,16,7,48,true);
  rect(18,43,564,1,2);
  for(let k=0;k<spec.frames.length;k++)rounded(18+k*32,51,26,4,2,k<=i?4:2);
- if(f.rw){
+ if(f.atomic){
+ const a=f.atomic;
+ for(let k=0;k<2;k++){
+ const x=k?400:18,g=k?'G2':'G1',active=a.active===g,col=active?5:2;
+ rounded(x,75,182,108,8,col);rounded(x+1,76,180,106,7,1);
+ text(g,x+12,99,18,active?5:4,158);
+ text(k?a.g2:a.g1,x+10,141,17,3,162,true);
+ }
+ rounded(226,75,148,108,8,4);rounded(227,76,146,106,7,1);
+ text('Общее value',235,99,15,4,130,true);
+ rounded(243,111,114,51,6,8);text(String(a.shared),248,145,27,3,104,true);
+ if(a.active==='G1'){line(202,130,224,130,5);line(218,125,224,130,5);line(218,135,224,130,5)}
+ if(a.active==='G2'){line(398,130,376,130,5);line(382,125,376,130,5);line(382,135,376,130,5)}
+ }else if(f.rw){
  const r=f.rw;
  rounded(18,65,350,127,8,2);rounded(19,66,348,125,7,1);
  text('RWMutex',29,85,17,4,328);
@@ -12462,5 +13065,5 @@ if(typeof require==='function'&&require.main===module){
  const prefix=process.argv[3];
  const selected=prefix?specs.filter(s=>s.id.startsWith(prefix)):specs;
  if(!selected.length)throw Error('No matching specs: '+prefix);
- for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
