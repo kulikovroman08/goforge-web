@@ -8,9 +8,29 @@ const state={seen:{},stats:{}},now=100000,first=M.nextQuestions(rows,state,7,now
 for(const q of first){assert.equal(q.choices.filter(x=>x.correct).length,1);M.record(state,q,true,now)}
 const second=M.nextQuestions(rows,state,7,now+1,()=>0.3);assert(second.every(q=>!first.some(f=>f.id===q.id)));
 M.record(state,first[0],false,now);assert.equal(state.stats[first[0].concept].streak,0);assert.equal(state.stats[first[0].concept].due,now+10800000);
-for(let n=0;n<830;n++){const e=M.exercise(n);assert(e.code&&e.answer&&e.explanation)}
-assert.equal(new Set(Array.from({length:830},(_,n)=>M.exercise(n).code)).size,830);
+for(let n=0;n<1494;n++){const e=M.exercise(n);assert(e.code&&e.answer&&e.explanation)}
+assert.equal(new Set(Array.from({length:1494},(_,n)=>M.exercise(n).code)).size,1494);
 assert(M.concepts.length>=40);
 assert(rows.filter(q=>q.interview).length>=400);
-assert.equal(new Set(Array.from({length:10},(_,n)=>M.exercise(n).concept)).size,9);
+assert.equal(M.TEMPLATE_COUNT,18);
+assert.equal(new Set(Array.from({length:18},(_,n)=>M.exercise(n).concept)).size,10);
+for(const c of M.concepts)assert(rows.filter(q=>q.concept===c.id&&q.interview).length>=2);
+const repeatState={seen:{},stats:{},recentConcepts:[]};
+const group=rows.filter(q=>q.concept==='slice');
+const shown=new Set();
+for(let i=0;i<group.length;i++){
+ const [q]=M.nextQuestions(group,repeatState,1,now+i,()=>0.3);
+ assert(!shown.has(q.id),'Repeated wording before exhaustion');shown.add(q.id);M.markShown(repeatState,q,now+i);
+}
+assert.equal(M.nextQuestions(group,repeatState,7,now+100).length,1);
+repeatState.recentConcepts=first.map(q=>q.concept);
+const fresh=M.nextQuestions(rows,repeatState,7,now+100);
+assert(fresh.every(q=>!repeatState.recentConcepts.includes(q.concept)));
+const practiceState={},templates=new Set();
+for(let i=0;i<M.TEMPLATE_COUNT;i++){
+ const e=M.nextExercise(practiceState,[],now+i,()=>0.3);
+ assert(!templates.has(e.template),'Repeated template before exhaustion');templates.add(e.template);
+}
+const e=M.nextExercise(practiceState,['slice','channel','map'],now+100);
+assert(!['slice','channel','map'].includes(e.concept));
 console.log('Daily model checks: PASS; questions='+rows.length);
