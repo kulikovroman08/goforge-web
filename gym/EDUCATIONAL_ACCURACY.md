@@ -12,7 +12,7 @@ GoForge targets Go 1.23. Educational accuracy is a release requirement, not a co
 
 ## CI
 
-Fast CI is permitted only on feature-branch pushes whose current changes AND cumulative changes since the merge base with main are confined to theory.js, the dedicated media generator, and GIF/PNG under gym/media. Unknown paths/history, code, tests, configuration, manual runs, all pull requests and main pushes require Full CI.
+Fast CI is permitted only on feature-branch pushes whose current push AND cumulative changes since a successful Full CI baseline are confined to theory.js, the dedicated media generator, and GIF/PNG under gym/media. The baseline must be an ancestor on the same feature branch, from a completed successful push run of this workflow with all heavy steps successfully executed. Changes to CI itself invalidate earlier baselines. Missing history, unavailable API, cancelled or skipped heavy checks, or no compatible baseline fall back to Full CI. The search is bounded to the latest 100 successful runs. Superseded feature push runs may be cancelled; a cancelled run never establishes a baseline. Unknown paths/history, code, tests, configuration, manual runs, all pull requests and main pushes require Full CI.
 
 Both modes validate JavaScript, catalog and theory integrity, media references/dimensions and shared generator coverage for expanded Concurrency, presence of official Go source links, quiz structure, Guided Coding and offline cache consistency. Full CI additionally compiles Go kata and isolated runner fixtures, runs reference solutions and negative fixtures, and retains race detection for Concurrency reference solutions. Never merge a failed Full CI. Source-link presence is not evidence of semantic review.
 

@@ -5,6 +5,14 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: gym-checks-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/') }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -19,6 +27,7 @@ jobs:
           REF_NAME: ${{ github.ref }}
           BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           node gym/ci-mode-check.cjs --test
           node gym/ci-mode-check.cjs
