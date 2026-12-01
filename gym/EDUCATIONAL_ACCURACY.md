@@ -1,0 +1,19 @@
+# Educational accuracy and CI policy
+
+GoForge targets Go 1.23. Educational accuracy is a release requirement, not a consequence of a green CI.
+
+## Sources and review
+
+- Use the Go language specification (https://go.dev/ref/spec), memory model (https://go.dev/ref/mem), standard library documentation and Go release notes as primary sources.
+- Verify implementation details against the pinned Go 1.23 source tree (https://github.com/golang/go/tree/go1.23.0/src). Distinguish API guarantees from implementation details and examples of possible goroutine schedules. Label features introduced after Go 1.23 explicitly.
+- Interview repositories are inspiration, not authoritative evidence of language guarantees. Exercises, explanations and diagrams may be original; factual claims must be grounded in primary sources.
+- For every new or substantially revised lesson, read the relevant sources, compare the contract, reference solution and tests, and check the code examples, quiz explanations and animation states against those sources. Record specific links and remaining uncertainties in the PR or commit description. Use runnable examples/tests for subtle behavior when possible. Do not label an unreviewed claim verified.
+- Before release, review the changed lessons for technical accuracy, including every animation frame and mobile readability. CI validates structure and selected executable behavior, not the truth of prose or every possible concurrent interleaving. Existing lessons are not retroactively certified by adding this policy.
+
+## CI
+
+Fast CI is permitted only on feature-branch pushes whose current changes AND cumulative changes since the merge base with main are confined to theory.js, the dedicated media generator, and GIF/PNG under gym/media. Unknown paths/history, code, tests, configuration, manual runs, all pull requests and main pushes require Full CI.
+
+Both modes validate JavaScript, catalog and theory integrity, media references/dimensions and shared generator coverage for expanded Concurrency, presence of official Go source links, quiz structure, Guided Coding and offline cache consistency. Full CI additionally compiles Go kata and isolated runner fixtures, runs reference solutions and negative fixtures, and retains race detection for Concurrency reference solutions. Never merge a failed Full CI. Source-link presence is not evidence of semantic review.
+
+No tests are removed. The speed improvement for Fast CI must be measured on a subsequent eligible push.

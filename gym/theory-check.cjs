@@ -13,6 +13,16 @@ function media(ref,ext){
  assert(ref.startsWith('./media/')&&ref.endsWith(ext)&&!ref.split('/').includes('..'),'Invalid media path: '+ref);
  return fs.readFileSync(path.join(__dirname,ref));
 }
+const {specs}=require('./tools/build-concurrency-media.cjs');
+const specIDs=new Set(specs.map(s=>s.id));
+assert.equal(specIDs.size,specs.length,'Duplicate concurrency media specs');
+const usedSpecs=new Set();
+function officialSource(url){
+ try{const u=new URL(url);return u.protocol==='https:'&&(
+  u.hostname==='go.dev'||u.hostname==='pkg.go.dev'||
+  (u.hostname==='github.com'&&u.pathname.startsWith('/golang/go/')));
+ }catch{return false}
+}
 let count=0;
 for(const t of theory){
  assert(Array.isArray(t.theory)&&t.theory.length>=5,'Missing detailed theory: '+t.id);
@@ -25,8 +35,17 @@ for(const t of theory){
   const gif=media(example.animation,'.gif'),png=media(example.still,'.png');
   assert(gif.length>=13&&/^GIF8[79]a$/.test(gif.toString('ascii',0,6))&&gif[gif.length-1]===0x3b,'Invalid GIF: '+label);
   assert(png.length>=33&&png.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&png.toString('ascii',12,16)==='IHDR','Invalid PNG: '+label);
-  // New lessons use matching 600px media; don't impose new dimensions on legacy images.
-  if(/^\.\/media\/concurrency-(start|done|result|wait|loop|unbuffered|buffer|collect|receive|produce)-/.test(example.animation)){
+  // Expanded Concurrency lessons must have corresponding shared generator specs.
+  if(t.id.startsWith('concurrency-')){
+   assert(Array.isArray(t.sources)&&t.sources.some(officialSource),'Missing official Go source: '+t.id);
+   const stem=example.animation.match(/^\.\/media\/concurrency-(.+)\.gif$/);
+   assert(stem,'Invalid concurrency media name: '+label);
+   const candidates=[stem[1],...(stem[1].startsWith('start-')?[stem[1].slice(6)]:[])].filter(id=>specIDs.has(id));
+   assert.equal(candidates.length,1,'Missing or ambiguous generator spec: '+label);
+   assert(!usedSpecs.has(candidates[0]),'Duplicate generator spec reference: '+label);
+   usedSpecs.add(candidates[0]);
+   assert.equal(example.still,example.animation.replace(/\.gif$/,'-still.png'),label);
+   assert.equal(example.height,300,label);
    assert.equal(gif.readUInt16LE(6),600,label);
    assert.equal(gif.readUInt16LE(8),example.height,label);
    assert.equal(png.readUInt32BE(16),600,label);
@@ -35,4 +54,6 @@ for(const t of theory){
   count++;
  }
 }
+assert.equal(usedSpecs.size,specs.length,'Unreferenced concurrency generator specs');
+console.log('Official source links and generator coverage: PASS ('+usedSpecs.size+' specs; link presence, not semantic verification)');
 console.log('Theory media: PASS ('+theory.length+' lessons, '+count+' visual sections)');

@@ -2,23 +2,32 @@ name: GoForge Gym checks
 
 on:
   push:
-    paths:
-      - 'gym/**'
-      - '.github/workflows/gym-checks.yml'
   pull_request:
-    paths:
-      - 'gym/**'
-      - '.github/workflows/gym-checks.yml'
+  workflow_dispatch:
 
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Select verification mode
+        id: mode
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          node gym/ci-mode-check.cjs --test
+          node gym/ci-mode-check.cjs
       - uses: actions/setup-go@v5
+        if: steps.mode.outputs.full == 'true'
         with:
           go-version: '1.23'
       - name: Compile Go kata tests (intentionally failing until solved)
+        if: steps.mode.outputs.full == 'true'
         working-directory: gym/practice
         run: go test -run '^$' ./...
       - name: Validate JavaScript syntax
@@ -30,7 +39,11 @@ jobs:
           node --check gym/theory.js
           node --check gym/quiz-bank.js
           node --check gym/golings-links.js
+          node --check gym/tools/build-concurrency-media.cjs
+          node --check gym/ci-mode-check.cjs
+          node --check gym/theory-check.cjs
       - name: Compile every isolated online kata fixture
+        if: steps.mode.outputs.full == 'true'
         run: node gym/runner-check.cjs
       - name: Verify every kata has 10–15 quiz questions
         run: |
@@ -63,6 +76,7 @@ jobs:
           node gym/core-guided-check.cjs
 
       - name: Run new Core reference solutions and negative fixtures
+        if: steps.mode.outputs.full == 'true'
         run: node gym/core-solutions-check.cjs
 
       - name: Verify versioned Gym offline assets
