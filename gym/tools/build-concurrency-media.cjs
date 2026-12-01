@@ -14459,6 +14459,1848 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "context-timeout-budget",
+    "title": "Бюджет запроса",
+    "alt": "Бюджет запроса: Запрос: 300ms. Прошло: 200ms. Осталось: 100ms",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Запрос: 300ms",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "ctx, cancel := context.WithTimeout(parent, 100*time.Millisecond)",
+        "note": "Запрос: 300ms."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Прошло: 200ms",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "ctx, cancel := context.WithTimeout(parent, 100*time.Millisecond)",
+        "note": "Прошло: 200ms."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Осталось: 100ms",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "ctx, cancel := context.WithTimeout(parent, 100*time.Millisecond)",
+        "note": "Осталось: 100ms."
+      }
+    ]
+  },
+  {
+    "id": "context-timeout-parent",
+    "title": "Проверка родителя",
+    "alt": "Проверка родителя: Parent активен. Parent отменён. Callback не вызван",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Parent активен",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "if err := parent.Err(); err != nil { return err }",
+        "note": "Parent активен."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Parent отменён",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "if err := parent.Err(); err != nil { return err }",
+        "note": "Parent отменён."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Callback не вызван",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "if err := parent.Err(); err != nil { return err }",
+        "note": "Callback не вызван."
+      }
+    ]
+  },
+  {
+    "id": "context-timeout-invalid",
+    "title": "Неположительный timeout",
+    "alt": "Неположительный timeout: timeout: 0. Бюджет исчерпан. Нет вызова",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "timeout: 0",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "if timeout <= 0 { return context.DeadlineExceeded }",
+        "note": "timeout: 0."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Бюджет исчерпан",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "if timeout <= 0 { return context.DeadlineExceeded }",
+        "note": "Бюджет исчерпан."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Нет вызова",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "if timeout <= 0 { return context.DeadlineExceeded }",
+        "note": "Нет вызова."
+      }
+    ]
+  },
+  {
+    "id": "context-timeout-deadline",
+    "title": "Наследование дедлайна",
+    "alt": "Наследование дедлайна: Parent: 100ms. Child хочет 500ms. Child не позже parent",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Parent: 100ms",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "d, ok := ctx.Deadline()",
+        "note": "Parent: 100ms."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Child хочет 500ms",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "d, ok := ctx.Deadline()",
+        "note": "Child хочет 500ms."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Child не позже parent",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "d, ok := ctx.Deadline()",
+        "note": "Child не позже parent."
+      }
+    ]
+  },
+  {
+    "id": "context-timeout-timer",
+    "title": "Устройство timerCtx",
+    "alt": "Устройство timerCtx: WithTimeout. timerCtx. DeadlineExceeded",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "WithTimeout",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// WithTimeout -> WithDeadline -> timerCtx",
+        "note": "WithTimeout."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "timerCtx",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// WithTimeout -> WithDeadline -> timerCtx",
+        "note": "timerCtx."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "DeadlineExceeded",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// WithTimeout -> WithDeadline -> timerCtx",
+        "note": "DeadlineExceeded."
+      }
+    ]
+  },
+  {
+    "id": "context-timeout-cleanup",
+    "title": "Почему defer cancel",
+    "alt": "Почему defer cancel: Таймер активен. Callback вернулся. cancel: cleanup",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Таймер активен",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "ctx, cancel := context.WithTimeout(parent, timeout)",
+        "note": "Таймер активен."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Callback вернулся",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "ctx, cancel := context.WithTimeout(parent, timeout)",
+        "note": "Callback вернулся."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "cancel: cleanup",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "ctx, cancel := context.WithTimeout(parent, timeout)",
+        "note": "cancel: cleanup."
+      }
+    ]
+  },
+  {
+    "id": "context-timeout-race",
+    "title": "Проверка ребёнка и гонка времени",
+    "alt": "Проверка ребёнка и гонка времени: Err: nil. Отмена после Err. call видит отмену",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Err: nil",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "if err := ctx.Err(); err != nil { return err }",
+        "note": "Err: nil."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Отмена после Err",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "if err := ctx.Err(); err != nil { return err }",
+        "note": "Отмена после Err."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "call видит отмену",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "if err := ctx.Err(); err != nil { return err }",
+        "note": "call видит отмену."
+      }
+    ]
+  },
+  {
+    "id": "context-timeout-result",
+    "title": "Сохранение ошибки callback",
+    "alt": "Сохранение ошибки callback: call(ctx). Ошибка storage. Возврат storage",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "call(ctx)",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "return call(ctx)",
+        "note": "call(ctx)."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Ошибка storage",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "return call(ctx)",
+        "note": "Ошибка storage."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Возврат storage",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "return call(ctx)",
+        "note": "Возврат storage."
+      }
+    ]
+  },
+  {
+    "id": "context-timeout-production",
+    "title": "HTTP, gRPC и PostgreSQL",
+    "alt": "HTTP, gRPC и PostgreSQL: Handler ctx. Service child. Repository I/O",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Handler ctx",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// handler(ctx) -> service(ctx) -> repository(ctx)",
+        "note": "Handler ctx."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Service child",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// handler(ctx) -> service(ctx) -> repository(ctx)",
+        "note": "Service child."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Repository I/O",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// handler(ctx) -> service(ctx) -> repository(ctx)",
+        "note": "Repository I/O."
+      }
+    ]
+  },
+  {
+    "id": "context-timeout-practice",
+    "title": "Практика и интервью",
+    "alt": "Практика и интервью: Parent deadline. Callback наблюдает ctx. Проверка результата",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Parent deadline",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// сравни childDeadline и parentDeadline",
+        "note": "Parent deadline."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Callback наблюдает ctx",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// сравни childDeadline и parentDeadline",
+        "note": "Callback наблюдает ctx."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Проверка результата",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// сравни childDeadline и parentDeadline",
+        "note": "Проверка результата."
+      }
+    ]
+  },
+  {
+    "id": "request-id-why",
+    "title": "Зачем Request ID",
+    "alt": "Зачем Request ID: HTTP req-42. Service req-42. Repository req-42",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "HTTP req-42",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "ctx := WithRequestID(parent, \"req-42\")",
+        "note": "HTTP req-42."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Service req-42",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "ctx := WithRequestID(parent, \"req-42\")",
+        "note": "Service req-42."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Repository req-42",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "ctx := WithRequestID(parent, \"req-42\")",
+        "note": "Repository req-42."
+      }
+    ]
+  },
+  {
+    "id": "request-id-contract",
+    "title": "Контракт упражнения",
+    "alt": "Контракт упражнения: Нет ID. ID: пустой. ok различается",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Нет ID",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "id, ok := RequestIDFromContext(ctx)",
+        "note": "Нет ID."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "ID: пустой",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "id, ok := RequestIDFromContext(ctx)",
+        "note": "ID: пустой."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "ok различается",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "id, ok := RequestIDFromContext(ctx)",
+        "note": "ok различается."
+      }
+    ]
+  },
+  {
+    "id": "request-id-key",
+    "title": "Собственный тип ключа",
+    "alt": "Собственный тип ключа: string key. Чужой string key. Свой named type",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "string key",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "type requestIDKey struct{}",
+        "note": "string key."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Чужой string key",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "type requestIDKey struct{}",
+        "note": "Чужой string key."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Свой named type",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "type requestIDKey struct{}",
+        "note": "Свой named type."
+      }
+    ]
+  },
+  {
+    "id": "request-id-comparable",
+    "title": "Сравнимость ключа",
+    "alt": "Сравнимость ключа: string: OK. slice: panic. struct{}: OK",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "string: OK",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "context.WithValue(ctx, requestIDKey{}, id)",
+        "note": "string: OK."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "slice: panic",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "context.WithValue(ctx, requestIDKey{}, id)",
+        "note": "slice: panic."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "struct{}: OK",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "context.WithValue(ctx, requestIDKey{}, id)",
+        "note": "struct{}: OK."
+      }
+    ]
+  },
+  {
+    "id": "request-id-derive",
+    "title": "Новый valueCtx",
+    "alt": "Новый valueCtx: Parent. Child: req-42. Parent без изменений",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Parent",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "return context.WithValue(ctx, requestIDKey{}, id)",
+        "note": "Parent."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Child: req-42",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "return context.WithValue(ctx, requestIDKey{}, id)",
+        "note": "Child: req-42."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Parent без изменений",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "return context.WithValue(ctx, requestIDKey{}, id)",
+        "note": "Parent без изменений."
+      }
+    ]
+  },
+  {
+    "id": "request-id-lookup",
+    "title": "Поиск и затенение",
+    "alt": "Поиск и затенение: Parent: A. Child: B. A не изменён",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Parent: A",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "a := WithRequestID(ctx, \"A\")",
+        "note": "Parent: A."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Child: B",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "a := WithRequestID(ctx, \"A\")",
+        "note": "Child: B."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "A не изменён",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "a := WithRequestID(ctx, \"A\")",
+        "note": "A не изменён."
+      }
+    ]
+  },
+  {
+    "id": "request-id-assert",
+    "title": "Безопасное утверждение типа",
+    "alt": "Безопасное утверждение типа: any: string. any: int. comma-ok",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "any: string",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "id, ok := ctx.Value(requestIDKey{}).(string)",
+        "note": "any: string."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "any: int",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "id, ok := ctx.Value(requestIDKey{}).(string)",
+        "note": "any: int."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "comma-ok",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "id, ok := ctx.Value(requestIDKey{}).(string)",
+        "note": "comma-ok."
+      }
+    ]
+  },
+  {
+    "id": "request-id-inherit",
+    "title": "Отмена и deadline",
+    "alt": "Отмена и deadline: Parent активен. Parent отменён. ID сохраняется",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Parent активен",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "child := WithRequestID(parent, \"req-42\")",
+        "note": "Parent активен."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Parent отменён",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "child := WithRequestID(parent, \"req-42\")",
+        "note": "Parent отменён."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "ID сохраняется",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "child := WithRequestID(parent, \"req-42\")",
+        "note": "ID сохраняется."
+      }
+    ]
+  },
+  {
+    "id": "request-id-production",
+    "title": "Границы применения",
+    "alt": "Границы применения: HTTP header. Context value. Исходящий metadata",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "HTTP header",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// log с request ID из ctx",
+        "note": "HTTP header."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Context value",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// log с request ID из ctx",
+        "note": "Context value."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Исходящий metadata",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// log с request ID из ctx",
+        "note": "Исходящий metadata."
+      }
+    ]
+  },
+  {
+    "id": "request-id-practice",
+    "title": "Практика и интервью",
+    "alt": "Практика и интервью: Нет ключа: false. Пустая строка: true. Чужой тип: false",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Нет ключа: false",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "id, ok := RequestIDFromContext(ctx)",
+        "note": "Нет ключа: false."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Пустая строка: true",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "id, ok := RequestIDFromContext(ctx)",
+        "note": "Пустая строка: true."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Чужой тип: false",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "id, ok := RequestIDFromContext(ctx)",
+        "note": "Чужой тип: false."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-why",
+    "title": "Зачем причина отмены",
+    "alt": "Зачем причина отмены: Операция активна. Storage error. Причина сохранена",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Операция активна",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "ctx, cancel := context.WithCancelCause(parent)",
+        "note": "Операция активна."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Storage error",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "ctx, cancel := context.WithCancelCause(parent)",
+        "note": "Storage error."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Причина сохранена",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "ctx, cancel := context.WithCancelCause(parent)",
+        "note": "Причина сохранена."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-contract",
+    "title": "Контракт упражнения",
+    "alt": "Контракт упражнения: Child создан. Err проверен. work или ранний выход",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Child создан",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "defer cancel(nil)",
+        "note": "Child создан."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Err проверен",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "defer cancel(nil)",
+        "note": "Err проверен."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "work или ранний выход",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "defer cancel(nil)",
+        "note": "work или ранний выход."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-err",
+    "title": "Err и Cause",
+    "alt": "Err и Cause: Err: nil. Err: Canceled. Cause: storageErr",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Err: nil",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "cancel(storageErr)",
+        "note": "Err: nil."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Err: Canceled",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "cancel(storageErr)",
+        "note": "Err: Canceled."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Cause: storageErr",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "cancel(storageErr)",
+        "note": "Cause: storageErr."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-first",
+    "title": "Первая отмена побеждает",
+    "alt": "Первая отмена побеждает: Parent error. Child inherits. Child error ignored",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Parent error",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "stopParent(parentErr)",
+        "note": "Parent error."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Child inherits",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "stopParent(parentErr)",
+        "note": "Child inherits."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Child error ignored",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "stopParent(parentErr)",
+        "note": "Child error ignored."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-nil",
+    "title": "cancel(nil)",
+    "alt": "cancel(nil): Cause: nil. cancel(nil). Cause: Canceled",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Cause: nil",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "cancel(nil)",
+        "note": "Cause: nil."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "cancel(nil)",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "cancel(nil)",
+        "note": "cancel(nil)."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Cause: Canceled",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "cancel(nil)",
+        "note": "Cause: Canceled."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-defer",
+    "title": "Возвращаемое значение и defer",
+    "alt": "Возвращаемое значение и defer: Cause: nil. return вычислен. defer: cancel",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Cause: nil",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "defer cancel(nil)",
+        "note": "Cause: nil."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "return вычислен",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "defer cancel(nil)",
+        "note": "return вычислен."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "defer: cancel",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "defer cancel(nil)",
+        "note": "defer: cancel."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-sync",
+    "title": "Синхронный callback и гонка",
+    "alt": "Синхронный callback и гонка: work(ctx). Две причины. Первая у ребёнка",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "work(ctx)",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "err := work(ctx)",
+        "note": "work(ctx)."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Две причины",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "err := work(ctx)",
+        "note": "Две причины."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Первая у ребёнка",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "err := work(ctx)",
+        "note": "Первая у ребёнка."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-internals",
+    "title": "cancelCtx и хранение причины",
+    "alt": "cancelCtx и хранение причины: Mutex. err и cause. Done закрыт",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Mutex",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// c.mu.Lock(); c.err = err; c.cause = cause",
+        "note": "Mutex."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "err и cause",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// c.mu.Lock(); c.err = err; c.cause = cause",
+        "note": "err и cause."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Done закрыт",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// c.mu.Lock(); c.err = err; c.cause = cause",
+        "note": "Done закрыт."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-variants",
+    "title": "WithTimeoutCause и WithoutCancel",
+    "alt": "WithTimeoutCause и WithoutCancel: Parent отменён. WithoutCancel активен. Новый timeout",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Parent отменён",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "ctx := context.WithoutCancel(parent)",
+        "note": "Parent отменён."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "WithoutCancel активен",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "ctx := context.WithoutCancel(parent)",
+        "note": "WithoutCancel активен."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Новый timeout",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "ctx := context.WithoutCancel(parent)",
+        "note": "Новый timeout."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-practice",
+    "title": "Практика и интервью",
+    "alt": "Практика и интервью: Storage error. Parent error. Проверка первой причины",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Storage error",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// сравни Cause(child) с ожидаемой первой причиной",
+        "note": "Storage error."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Parent error",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// сравни Cause(child) с ожидаемой первой причиной",
+        "note": "Parent error."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Проверка первой причины",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// сравни Cause(child) с ожидаемой первой причиной",
+        "note": "Проверка первой причины."
+      }
+    ]
+  },
+  {
+    "id": "send-context-why",
+    "title": "Почему отправка блокируется",
+    "alt": "Почему отправка блокируется: Producer. Буфер заполнен. Ожидание отмены",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Producer",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "select { case out <- value: case <-ctx.Done(): }",
+        "note": "Producer."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Буфер заполнен",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "select { case out <- value: case <-ctx.Done(): }",
+        "note": "Буфер заполнен."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Ожидание отмены",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "select { case out <- value: case <-ctx.Done(): }",
+        "note": "Ожидание отмены."
+      }
+    ]
+  },
+  {
+    "id": "send-context-contract",
+    "title": "Контракт SendWithContext",
+    "alt": "Контракт SendWithContext: Проверка Err. Select. Один результат",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Проверка Err",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "func SendWithContext(ctx context.Context, out chan<- int, value int) error",
+        "note": "Проверка Err."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Select",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "func SendWithContext(ctx context.Context, out chan<- int, value int) error",
+        "note": "Select."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Один результат",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "func SendWithContext(ctx context.Context, out chan<- int, value int) error",
+        "note": "Один результат."
+      }
+    ]
+  },
+  {
+    "id": "send-context-precheck",
+    "title": "Предварительный Err",
+    "alt": "Предварительный Err: Ctx отменён. Буфер свободен. Отправки нет",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Ctx отменён",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "if err := ctx.Err(); err != nil { return err }",
+        "note": "Ctx отменён."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Буфер свободен",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "if err := ctx.Err(); err != nil { return err }",
+        "note": "Буфер свободен."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Отправки нет",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "if err := ctx.Err(); err != nil { return err }",
+        "note": "Отправки нет."
+      }
+    ]
+  },
+  {
+    "id": "send-context-select",
+    "title": "Select и готовность",
+    "alt": "Select и готовность: Send blocked. Done ready. Возврат Err",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Send blocked",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "select {",
+        "note": "Send blocked."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Done ready",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "select {",
+        "note": "Done ready."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Возврат Err",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "select {",
+        "note": "Возврат Err."
+      }
+    ]
+  },
+  {
+    "id": "send-context-success",
+    "title": "Отправка уже состоялась",
+    "alt": "Отправка уже состоялась: Send ready. Значение передано. return nil",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Send ready",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "case out <- value:",
+        "note": "Send ready."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Значение передано",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "case out <- value:",
+        "note": "Значение передано."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "return nil",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "case out <- value:",
+        "note": "return nil."
+      }
+    ]
+  },
+  {
+    "id": "send-context-nil",
+    "title": "Nil-канал",
+    "alt": "Nil-канал: out: nil. Done: open. Done: closed",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "out: nil",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "var out chan int",
+        "note": "out: nil."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Done: open",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "var out chan int",
+        "note": "Done: open."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Done: closed",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "var out chan int",
+        "note": "Done: closed."
+      }
+    ]
+  },
+  {
+    "id": "send-context-race",
+    "title": "Одновременная отмена и отправка",
+    "alt": "Одновременная отмена и отправка: Err: nil. Send и Done готовы. Один из исходов",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Err: nil",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// после Err оба case могут быть готовы",
+        "note": "Err: nil."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Send и Done готовы",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// после Err оба case могут быть готовы",
+        "note": "Send и Done готовы."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Один из исходов",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// после Err оба case могут быть готовы",
+        "note": "Один из исходов."
+      }
+    ]
+  },
+  {
+    "id": "send-context-closed",
+    "title": "Закрытый канал и владение",
+    "alt": "Закрытый канал и владение: Producers активны. Все завершены. Владелец close",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Producers активны",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// producer завершились",
+        "note": "Producers активны."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Все завершены",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// producer завершились",
+        "note": "Все завершены."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Владелец close",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// producer завершились",
+        "note": "Владелец close."
+      }
+    ]
+  },
+  {
+    "id": "send-context-pipeline",
+    "title": "Production pipeline",
+    "alt": "Production pipeline: Producer. Downstream ушёл. Отмена разблокирует",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Producer",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "if err := SendWithContext(ctx, out, value); err != nil { return err }",
+        "note": "Producer."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "Downstream ушёл",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "if err := SendWithContext(ctx, out, value); err != nil { return err }",
+        "note": "Downstream ушёл."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Отмена разблокирует",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "if err := SendWithContext(ctx, out, value); err != nil { return err }",
+        "note": "Отмена разблокирует."
+      }
+    ]
+  },
+  {
+    "id": "send-context-practice",
+    "title": "Практика и интервью",
+    "alt": "Практика и интервью: Буфер заполнен. cancel(). Буфер не изменён",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Шаг 1",
+            "Буфер заполнен",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// при исходной отмене len(out) не меняется",
+        "note": "Буфер заполнен."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 2",
+            "cancel()",
+            "Сценарий",
+            4
+          ]
+        ],
+        "links": [],
+        "code": "// при исходной отмене len(out) не меняется",
+        "note": "cancel()."
+      },
+      {
+        "nodes": [
+          [
+            "Шаг 3",
+            "Буфер не изменён",
+            "Сценарий",
+            5
+          ]
+        ],
+        "links": [],
+        "code": "// при исходной отмене len(out) не меняется",
+        "note": "Буфер не изменён."
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -14689,5 +16531,5 @@ if(typeof require==='function'&&require.main===module){
  const prefix=process.argv[3];
  const selected=prefix?specs.filter(s=>s.id.startsWith(prefix)):specs;
  if(!selected.length)throw Error('No matching specs: '+prefix);
- for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once|quota|cancel-worker)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once|quota|cancel-worker)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once|quota|cancel-worker|context-timeout|request-id|cancel-cause|send-context)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once|quota|cancel-worker|context-timeout|request-id|cancel-cause|send-context)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
