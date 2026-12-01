@@ -16687,6 +16687,545 @@ for (const spec of [
  if(index<0)throw Error('Unknown Context spec: '+spec.id);
  specs[index]=spec;
 }
+// Context lifecycle and race scenarios.
+for (const spec of [
+  {
+    "id": "context-timeout-timer",
+    "title": "Устройство timerCtx",
+    "alt": "WithTimeout computes deadline; timerCtx links parent, timer and cancel state. On expiry Err and Cause become DeadlineExceeded and Done closes.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Parent",
+            "Активен",
+            "нет deadline",
+            7
+          ],
+          [
+            "WithTimeout",
+            "100 ms",
+            "now + timeout",
+            4
+          ],
+          [
+            "Child",
+            "timerCtx",
+            "создаётся",
+            4
+          ]
+        ],
+        "links": [
+          "arrow",
+          "arrow"
+        ],
+        "code": "context.WithTimeout(parent, 100*time.Millisecond)",
+        "note": "Пример без более раннего дедлайна родителя."
+      },
+      {
+        "nodes": [
+          [
+            "Parent",
+            "children",
+            "child добавлен",
+            7
+          ],
+          [
+            "timerCtx",
+            "Done: open",
+            "Err: nil",
+            5
+          ],
+          [
+            "Timer",
+            "AfterFunc",
+            "100 ms",
+            4
+          ]
+        ],
+        "links": [
+          "arrow",
+          "bi"
+        ],
+        "code": "// timerCtx embeds cancelCtx",
+        "note": "Стандартный parent регистрирует ребёнка; таймер активен."
+      },
+      {
+        "nodes": [
+          [
+            "Timer",
+            "Срок истёк",
+            "вызывает cancel",
+            6
+          ],
+          [
+            "timerCtx",
+            "Done: closed",
+            "Err: DeadlineExceeded",
+            5
+          ],
+          [
+            "Parent",
+            "children",
+            "child удалён",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "arrow"
+        ],
+        "code": "// cause = context.DeadlineExceeded",
+        "note": "Отмена распространяется детям; worker выходит сам."
+      }
+    ]
+  },
+  {
+    "id": "context-timeout-cleanup",
+    "title": "Почему defer cancel",
+    "alt": "An early callback return triggers deferred cancel, closes Done, stops the timer and removes the child from its standard cancelable parent.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Parent",
+            "children: 1",
+            "стандартный ctx",
+            7
+          ],
+          [
+            "Child",
+            "Done: open",
+            "callback работает",
+            4
+          ],
+          [
+            "Timer",
+            "500 ms",
+            "активен",
+            4
+          ]
+        ],
+        "links": [
+          "arrow",
+          "bi"
+        ],
+        "code": "ctx, cancel := context.WithTimeout(parent, timeout)",
+        "note": "У ребёнка есть таймер и связь с родителем."
+      },
+      {
+        "nodes": [
+          [
+            "Parent",
+            "children: 1",
+            "без отмены",
+            7
+          ],
+          [
+            "Callback",
+            "return nil",
+            "ранний успех",
+            5
+          ],
+          [
+            "Timer",
+            "500 ms",
+            "ещё активен",
+            6
+          ]
+        ],
+        "links": [
+          "none",
+          "none"
+        ],
+        "code": "defer cancel()",
+        "note": "Callback вернулся раньше дедлайна; срабатывает defer."
+      },
+      {
+        "nodes": [
+          [
+            "Parent",
+            "children: 0",
+            "ребёнок удалён",
+            5
+          ],
+          [
+            "Child",
+            "Done: closed",
+            "Err: Canceled",
+            5
+          ],
+          [
+            "Timer",
+            "Stop()",
+            "timer = nil",
+            5
+          ]
+        ],
+        "links": [
+          "none",
+          "none"
+        ],
+        "code": "// cancel() releases context resources",
+        "note": "Отмена освобождает ресурсы, не меняя результат callback."
+      }
+    ]
+  },
+  {
+    "id": "request-id-comparable",
+    "title": "Сравнимость ключа",
+    "alt": "A string key passes the type check but can collide across packages; a slice fails; private named struct{} works. Comparable struct with interface field may panic on equality.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Key",
+            "string",
+            "сравним",
+            5
+          ],
+          [
+            "WithValue",
+            "Проверка типа",
+            "проходит",
+            5
+          ],
+          [
+            "Риск",
+            "Одинаковый ключ",
+            "коллизия пакетов",
+            6
+          ]
+        ],
+        "links": [
+          "arrow",
+          "arrow"
+        ],
+        "code": "context.WithValue(ctx, \"request_id\", id)",
+        "note": "Строка допустима, но общий строковый ключ опасен."
+      },
+      {
+        "nodes": [
+          [
+            "Key",
+            "[]int{1}",
+            "несравним",
+            6
+          ],
+          [
+            "WithValue",
+            "Проверка типа",
+            "panic",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "context.WithValue(ctx, []int{1}, id)",
+        "note": "Тип среза не поддерживает сравнение ключей."
+      },
+      {
+        "nodes": [
+          [
+            "Key",
+            "struct{ X any }",
+            "тип сравним",
+            5
+          ],
+          [
+            "X",
+            "[]int{1}",
+            "динамический slice",
+            6
+          ],
+          [
+            "Value(key)",
+            "Сравнение",
+            "panic",
+            6
+          ]
+        ],
+        "links": [
+          "arrow",
+          "arrow"
+        ],
+        "code": "// key := struct{ X any }{X: []int{1}}",
+        "note": "Проверка типа проходит, но равенство может паниковать."
+      },
+      {
+        "nodes": [
+          [
+            "Key",
+            "requestIDKey{}",
+            "приватный тип",
+            5
+          ],
+          [
+            "WithValue",
+            "Проверка типа",
+            "проходит",
+            5
+          ],
+          [
+            "Value(key)",
+            "Совпадение",
+            "строка ID",
+            5
+          ]
+        ],
+        "links": [
+          "arrow",
+          "arrow"
+        ],
+        "code": "type requestIDKey struct{}",
+        "note": "Пустой именованный struct подходит для ключа."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-internals",
+    "title": "cancelCtx и хранение причины",
+    "alt": "Go 1.23 cancelCtx stores Err and Cause under Mutex, closes Done, propagates cancellation to children, then unlinks as appropriate. Later cancel cannot replace cause.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "cancelCtx",
+            "err = nil",
+            "cause = nil",
+            4
+          ],
+          [
+            "Done",
+            "open",
+            "уже создан",
+            7
+          ],
+          [
+            "Children",
+            "A, B",
+            "активны",
+            7
+          ]
+        ],
+        "links": [
+          "none",
+          "none"
+        ],
+        "code": "// cancelCtx in Go 1.23",
+        "note": "Исходное состояние: контекст активен."
+      },
+      {
+        "nodes": [
+          [
+            "Mutex",
+            "Lock",
+            "первый cancel",
+            5
+          ],
+          [
+            "cancelCtx",
+            "err: Canceled",
+            "cause: storageErr",
+            5
+          ],
+          [
+            "Done",
+            "open",
+            "до close",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "arrow"
+        ],
+        "code": "// c.err = err; c.cause = cause",
+        "note": "Под mutex фиксируются категория и первая причина."
+      },
+      {
+        "nodes": [
+          [
+            "cancelCtx",
+            "cause: storageErr",
+            "состояние сохранено",
+            5
+          ],
+          [
+            "Done",
+            "closed",
+            "сигнал отмены",
+            6
+          ],
+          [
+            "Children",
+            "A, B",
+            "отмена передана",
+            6
+          ]
+        ],
+        "links": [
+          "arrow",
+          "arrow"
+        ],
+        "code": "// close(done); cancel children",
+        "note": "Затем отменяются дети, список очищается."
+      },
+      {
+        "nodes": [
+          [
+            "Second cancel",
+            "otherErr",
+            "не заменяет",
+            6
+          ],
+          [
+            "cancelCtx",
+            "cause: storageErr",
+            "первая причина",
+            5
+          ],
+          [
+            "Mutex",
+            "Unlock",
+            "после проверки",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "// if c.err != nil { return }",
+        "note": "Повторный cancel сохраняет исходную причину."
+      }
+    ]
+  },
+  {
+    "id": "send-context-race",
+    "title": "Одновременная отмена и отправка",
+    "alt": "After Err returns nil, both send and Done can become ready. Either communication may win: send returns nil and inserts value; cancellation returns Err without inserting.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Producer",
+            "ctx.Err()",
+            "nil",
+            5
+          ],
+          [
+            "Buffer",
+            "[1, 2, _]",
+            "есть место",
+            5
+          ],
+          [
+            "Done",
+            "open",
+            "не готов",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "if err := ctx.Err(); err != nil { return err }",
+        "note": "Предварительная проверка прошла."
+      },
+      {
+        "nodes": [
+          [
+            "select",
+            "Две ветки",
+            "без приоритета",
+            4
+          ],
+          [
+            "Send",
+            "готов",
+            "есть место",
+            5
+          ],
+          [
+            "Done",
+            "closed",
+            "готов",
+            6
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "select { case out <- value: case <-ctx.Done(): }",
+        "note": "К моменту выбора обе коммуникации готовы."
+      },
+      {
+        "nodes": [
+          [
+            "Send",
+            "выбран",
+            "value = 3",
+            5
+          ],
+          [
+            "Buffer",
+            "[1, 2, 3]",
+            "значение добавлено",
+            5
+          ],
+          [
+            "Return",
+            "nil",
+            "успех отправки",
+            5
+          ]
+        ],
+        "links": [
+          "arrow",
+          "arrow"
+        ],
+        "code": "case out <- value: return nil",
+        "note": "Допустимый исход A: отправка выполнена."
+      },
+      {
+        "nodes": [
+          [
+            "Done",
+            "выбран",
+            "отмена",
+            6
+          ],
+          [
+            "Buffer",
+            "[1, 2, _]",
+            "без изменений",
+            7
+          ],
+          [
+            "Return",
+            "ctx.Err()",
+            "ошибка отмены",
+            6
+          ]
+        ],
+        "links": [
+          "arrow",
+          "arrow"
+        ],
+        "code": "case <-ctx.Done(): return ctx.Err()",
+        "note": "Альтернативный исход B: отправки не было."
+      }
+    ]
+  }
+]) {
+ const index=specs.findIndex(s=>s.id===spec.id);
+ if(index<0)throw Error('Unknown Context spec: '+spec.id);
+ specs[index]=spec;
+}
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
