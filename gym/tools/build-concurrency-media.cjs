@@ -12869,6 +12869,597 @@ specs.push(...[
     ]
   }
 ]);
+specs.push(...[
+  {
+    "id": "once-why",
+    "title": "Зачем нужна ленивая инициализация",
+    "alt": "Зачем нужна ленивая инициализация: До первого Get загрузчик не вызывается. Один допустимый победитель G1; G2 ждёт. Оба получают результат одного loader.",
+    "frames": [
+      {
+        "once": {
+          "done": 0,
+          "value": "не готово",
+          "g1": "Get(A)",
+          "g2": "Get(B)",
+          "phase": "Свободен"
+        },
+        "code": "var cfg LazyConfig",
+        "note": "До первого Get загрузчик не вызывается."
+      },
+      {
+        "once": {
+          "done": 0,
+          "value": "не готово",
+          "g1": "load A",
+          "g2": "ждёт Do",
+          "phase": "Инициализация"
+        },
+        "code": "c.once.Do(...)",
+        "note": "Один допустимый победитель G1; G2 ждёт."
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "A",
+          "g1": "return A",
+          "g2": "return A",
+          "phase": "Готово"
+        },
+        "code": "return c.value",
+        "note": "Оба получают результат одного loader."
+      }
+    ]
+  },
+  {
+    "id": "once-contract",
+    "title": "Zero value и пустая строка",
+    "alt": "Zero value и пустая строка: Пустое поле ещё не означает завершение. Пустая строка — корректный результат. Once отмечен выполненным независимо от строки. Повторная загрузка не требуется.",
+    "frames": [
+      {
+        "once": {
+          "done": 0,
+          "value": "\"\"",
+          "g1": "Get(empty)",
+          "g2": "-",
+          "phase": "Свободен"
+        },
+        "code": "var cfg LazyConfig",
+        "note": "Пустое поле ещё не означает завершение."
+      },
+      {
+        "once": {
+          "done": 0,
+          "value": "\"\"",
+          "g1": "load -> empty",
+          "g2": "-",
+          "phase": "Инициализация"
+        },
+        "code": "c.value = load()",
+        "note": "Пустая строка — корректный результат."
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "\"\"",
+          "g1": "return empty",
+          "g2": "Get(B)",
+          "phase": "Готово"
+        },
+        "code": "return c.value",
+        "note": "Once отмечен выполненным независимо от строки."
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "\"\"",
+          "g1": "готова",
+          "g2": "return empty",
+          "phase": "Готово"
+        },
+        "code": "// loader B не вызван",
+        "note": "Повторная загрузка не требуется."
+      }
+    ]
+  },
+  {
+    "id": "once-concurrent",
+    "title": "Конкурентные вызовы Do",
+    "alt": "Конкурентные вызовы Do: Обе G входят в метод. G2 не может вернуть ещё не опубликованную строку. Результат записан до отметки done. После завершения Do обе G могут читать значение.",
+    "frames": [
+      {
+        "once": {
+          "done": 0,
+          "value": "не готово",
+          "g1": "Do(A)",
+          "g2": "Do(B)",
+          "phase": "Свободен"
+        },
+        "code": "c.once.Do(...)",
+        "note": "Обе G входят в метод."
+      },
+      {
+        "once": {
+          "done": 0,
+          "value": "не готово",
+          "g1": "load A",
+          "g2": "ждёт mutex",
+          "phase": "Инициализация"
+        },
+        "code": "c.value = load()",
+        "note": "G2 не может вернуть ещё не опубликованную строку."
+      },
+      {
+        "once": {
+          "done": 0,
+          "value": "A",
+          "g1": "load вернулся",
+          "g2": "ждёт mutex",
+          "phase": "Инициализация"
+        },
+        "code": "// f завершилась",
+        "note": "Результат записан до отметки done."
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "A",
+          "g1": "return A",
+          "g2": "return A",
+          "phase": "Готово"
+        },
+        "code": "return c.value",
+        "note": "После завершения Do обе G могут читать значение."
+      }
+    ]
+  },
+  {
+    "id": "once-cas",
+    "title": "Почему одного CAS недостаточно",
+    "alt": "Почему одного CAS недостаточно: Обе G хотят выполнить инициализацию. Флаг выставлен до результата. G2 может прочитать неготовое значение. Однократность сохранена, гарантия завершения нарушена.",
+    "frames": [
+      {
+        "once": {
+          "done": 0,
+          "value": "\"\"",
+          "g1": "CAS(0,1)",
+          "g2": "готова",
+          "phase": ""
+        },
+        "code": "// ошибочная реализация",
+        "note": "Обе G хотят выполнить инициализацию."
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "\"\"",
+          "g1": "load ещё идёт",
+          "g2": "CAS: false",
+          "phase": "Ошибка"
+        },
+        "code": "done.CompareAndSwap(0, 1)",
+        "note": "Флаг выставлен до результата."
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "\"\"",
+          "g1": "load ещё идёт",
+          "g2": "ранний return",
+          "phase": "Ошибка"
+        },
+        "code": "return c.value",
+        "note": "G2 может прочитать неготовое значение."
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "A",
+          "g1": "load завершён",
+          "g2": "уже вернулась",
+          "phase": "Ошибка"
+        },
+        "code": "// слишком поздно",
+        "note": "Однократность сохранена, гарантия завершения нарушена."
+      }
+    ]
+  },
+  {
+    "id": "once-runtime",
+    "title": "Once внутри Go 1.23",
+    "alt": "Once внутри Go 1.23: Обе G переходят на медленный путь. G1 повторно проверяет done и вызывает f. Результат готов до публикации флага. G2 пропускает f после повторной проверки. Следующие вызовы не захватывают mutex.",
+    "frames": [
+      {
+        "once": {
+          "done": 0,
+          "value": "\"\"",
+          "g1": "Load -> 0",
+          "g2": "Load -> 0",
+          "phase": "Свободен"
+        },
+        "code": "if o.done.Load() == 0 {",
+        "note": "Обе G переходят на медленный путь."
+      },
+      {
+        "once": {
+          "done": 0,
+          "value": "\"\"",
+          "g1": "Lock получен",
+          "g2": "ждёт Lock",
+          "phase": "Инициализация"
+        },
+        "code": "o.m.Lock()",
+        "note": "G1 повторно проверяет done и вызывает f."
+      },
+      {
+        "once": {
+          "done": 0,
+          "value": "A",
+          "g1": "f вернулась",
+          "g2": "ждёт Lock",
+          "phase": "Инициализация"
+        },
+        "code": "f()",
+        "note": "Результат готов до публикации флага."
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "A",
+          "g1": "Store(1); Unlock",
+          "g2": "Lock; Load -> 1",
+          "phase": "Готово"
+        },
+        "code": "// defer Store перед Unlock",
+        "note": "G2 пропускает f после повторной проверки."
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "A",
+          "g1": "Load -> 1",
+          "g2": "Load -> 1",
+          "phase": "Готово"
+        },
+        "code": "// быстрый путь Do",
+        "note": "Следующие вызовы не захватывают mutex."
+      }
+    ]
+  },
+  {
+    "id": "once-memory",
+    "title": "Happens-before и публикация",
+    "alt": "Happens-before и публикация: Запись результата упорядочена перед защищённым чтением. Неизменяемый результат можно читать одновременно. Once не защищает последующие изменения.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "G1",
+            "c.value = A",
+            "внутри f",
+            5
+          ],
+          [
+            "Once",
+            "f завершилась",
+            "synchronizes-before",
+            5
+          ],
+          [
+            "G2",
+            "Do вернулся",
+            "читает A",
+            5
+          ]
+        ],
+        "code": "// happens-before",
+        "note": "Запись результата упорядочена перед защищённым чтением.",
+        "links": [
+          "arrow",
+          "arrow"
+        ]
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "A",
+          "g1": "Do вернулся",
+          "g2": "Do вернулся",
+          "phase": "Готово"
+        },
+        "code": "return c.value",
+        "note": "Неизменяемый результат можно читать одновременно."
+      },
+      {
+        "nodes": [
+          [
+            "Once",
+            "done=1",
+            "инициализация закончена",
+            5
+          ],
+          [
+            "Поздняя запись",
+            "value = B",
+            "не защищена Once",
+            6
+          ]
+        ],
+        "code": "// нужен другой протокол",
+        "note": "Once не защищает последующие изменения.",
+        "links": [
+          "arrow"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "once-panic",
+    "title": "Panic, повторный вызов и deadlock",
+    "alt": "Panic, повторный вызов и deadlock: Началась инициализация. При panic Once отмечается выполненным. Другой loader не запускается. Рекурсивный Do на том же Once блокируется.",
+    "frames": [
+      {
+        "once": {
+          "done": 0,
+          "value": "\"\"",
+          "g1": "load A",
+          "g2": "ждёт Do",
+          "phase": "Инициализация"
+        },
+        "code": "once.Do(f)",
+        "note": "Началась инициализация."
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "\"\"",
+          "g1": "panic",
+          "g2": "может выйти",
+          "phase": "Panic"
+        },
+        "code": "// defer done.Store(1)",
+        "note": "При panic Once отмечается выполненным."
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "\"\"",
+          "g1": "recover снаружи",
+          "g2": "Do: без f",
+          "phase": "Готово"
+        },
+        "code": "once.Do(other)",
+        "note": "Другой loader не запускается."
+      },
+      {
+        "nodes": [
+          [
+            "Внешний Do",
+            "вызвал f",
+            "держит mutex",
+            6
+          ],
+          [
+            "Внутренний Do",
+            "ждёт внешний",
+            "deadlock",
+            6
+          ]
+        ],
+        "code": "// f вызывает тот же once.Do",
+        "note": "Рекурсивный Do на том же Once блокируется.",
+        "links": [
+          "bi"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "once-wrappers",
+    "title": "OnceFunc, OnceValue и OnceValues",
+    "alt": "OnceFunc, OnceValue и OnceValues: Обёртка запоминает результат одного вызова. Одна обёртка хранит один результат. Обёртки запоминают и повторяют panic. OnceValues не повторяет вычисление при error.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "OnceFunc",
+            "func()",
+            "одно действие",
+            4
+          ],
+          [
+            "OnceValue",
+            "func() T",
+            "один результат",
+            5
+          ],
+          [
+            "OnceValues",
+            "func() (T1,T2)",
+            "два результата",
+            5
+          ]
+        ],
+        "code": "// API с Go 1.21",
+        "note": "Обёртка запоминает результат одного вызова.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Первый вызов",
+            "f() -> A",
+            "вычисление",
+            5
+          ],
+          [
+            "Повтор",
+            "A",
+            "без f",
+            5
+          ]
+        ],
+        "code": "get := sync.OnceValue(load)",
+        "note": "Одна обёртка хранит один результат.",
+        "links": [
+          "arrow"
+        ]
+      },
+      {
+        "nodes": [
+          [
+            "Once.Do",
+            "panic один раз",
+            "далее f не вызывается",
+            6
+          ],
+          [
+            "OnceValue",
+            "panic каждый раз",
+            "то же значение panic",
+            6
+          ]
+        ],
+        "code": "// разные гарантии panic",
+        "note": "Обёртки запоминают и повторяют panic.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "OnceValues",
+            "value, error",
+            "оба кешируются",
+            6
+          ],
+          [
+            "Retry",
+            "другой механизм",
+            "не повторный вызов",
+            5
+          ]
+        ],
+        "code": "// ошибка тоже результат",
+        "note": "OnceValues не повторяет вычисление при error.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "once-production",
+    "title": "Once в production: границы применения",
+    "alt": "Once в production: границы применения: Первый запрос может задержать остальные. Каждая реплика выполняет собственную инициализацию. Обновление и повтор ошибок требуют отдельного решения.",
+    "frames": [
+      {
+        "once": {
+          "done": 0,
+          "value": "не готово",
+          "g1": "медленный load",
+          "g2": "ждёт Do",
+          "phase": "Инициализация"
+        },
+        "code": "cfg.Get(load)",
+        "note": "Первый запрос может задержать остальные."
+      },
+      {
+        "nodes": [
+          [
+            "Реплика 1",
+            "Once: done",
+            "локальный объект",
+            5
+          ],
+          [
+            "Реплика 2",
+            "Once: done",
+            "другой объект",
+            5
+          ]
+        ],
+        "code": "// два процесса",
+        "note": "Каждая реплика выполняет собственную инициализацию.",
+        "links": []
+      },
+      {
+        "nodes": [
+          [
+            "Once",
+            "Неизменяемый результат",
+            "без retry",
+            5
+          ],
+          [
+            "Обновление",
+            "Mutex / snapshot",
+            "другой контракт",
+            4
+          ]
+        ],
+        "code": "// выбираем по требованиям",
+        "note": "Обновление и повтор ошибок требуют отдельного решения.",
+        "links": []
+      }
+    ]
+  },
+  {
+    "id": "once-practice",
+    "title": "Самостоятельная практика LazyConfig",
+    "alt": "Самостоятельная практика LazyConfig: Проверяем конкурентную инициализацию. Один loader запущен. Оба вызова возвращают одну строку. Проверяем контракт, а не порядок запуска.",
+    "frames": [
+      {
+        "once": {
+          "done": 0,
+          "value": "\"\"",
+          "g1": "Get(A)",
+          "g2": "Get(B)",
+          "phase": "Свободен"
+        },
+        "code": "var cfg LazyConfig",
+        "note": "Проверяем конкурентную инициализацию."
+      },
+      {
+        "once": {
+          "done": 0,
+          "value": "\"\"",
+          "g1": "load A",
+          "g2": "ждёт Do",
+          "phase": "Инициализация"
+        },
+        "code": "c.once.Do(...)",
+        "note": "Один loader запущен."
+      },
+      {
+        "once": {
+          "done": 1,
+          "value": "A",
+          "g1": "return A",
+          "g2": "return A",
+          "phase": "Готово"
+        },
+        "code": "return c.value",
+        "note": "Оба вызова возвращают одну строку."
+      },
+      {
+        "nodes": [
+          [
+            "Тест",
+            "calls == 1",
+            "после Wait",
+            5
+          ],
+          [
+            "Тест",
+            "Результаты равны",
+            "пустая строка допустима",
+            5
+          ]
+        ],
+        "code": "go test -race ./...",
+        "note": "Проверяем контракт, а не порядок запуска.",
+        "links": []
+      }
+    ]
+  }
+]);
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
@@ -12924,7 +13515,22 @@ function raster(font,spec,i){
  text(spec.title,18,29,21,3,500);text((i+1)+'/'+spec.frames.length,535,28,16,7,48,true);
  rect(18,43,564,1,2);
  for(let k=0;k<spec.frames.length;k++)rounded(18+k*32,51,26,4,2,k<=i?4:2);
- if(f.atomic){
+ if(f.once){
+ const o=f.once,col=o.phase==='Ошибка'||o.phase==='Panic'?6:o.done?5:4;
+ for(let k=0;k<2;k++){
+ const x=k?400:18;
+ rounded(x,75,182,108,8,2);rounded(x+1,76,180,106,7,1);
+ text(k?'G2':'G1',x+12,99,18,4,158);
+ text(k?o.g2:o.g1,x+8,141,17,3,166,true);
+ }
+ rounded(215,65,170,127,8,col);rounded(216,66,168,125,7,1);
+ text('sync.Once',225,85,17,col,150,true);
+ text('done = '+o.done,225,108,17,col,150,true);
+ rounded(225,117,150,35,5,8);
+ text('value: '+o.value,230,140,16,3,140,true);
+ text(o.phase,225,176,14,col,150,true);
+ line(202,130,213,130,col);line(387,130,398,130,col);
+ }else if(f.atomic){
  const a=f.atomic;
  for(let k=0;k<2;k++){
  const x=k?400:18,g=k?'G2':'G1',active=a.active===g,col=active?5:2;
@@ -13065,5 +13671,5 @@ if(typeof require==='function'&&require.main===module){
  const prefix=process.argv[3];
  const selected=prefix?specs.filter(s=>s.id.startsWith(prefix)):specs;
  if(!selected.length)throw Error('No matching specs: '+prefix);
- for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
+ for(let s of selected){let r=build(font,s);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once)-/.test(s.id)?s.id:'start-'+s.id)+'.gif'),r.gif);fs.writeFileSync(path.join(dir,'concurrency-'+(/^(done|result|wait|loop|unbuffered|buffer|collect|receive|produce|select|try-send|try-receive|drain|timer|safe-store|rwmutex|atomic-counter|once)-/.test(s.id)?s.id:'start-'+s.id)+'-still.png'),r.png);console.log(s.id,r.frames,r.width,r.height)}
 }
