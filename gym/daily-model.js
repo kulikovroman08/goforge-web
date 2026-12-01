@@ -37,7 +37,7 @@ function record(state,q,ok,now=Date.now()){
  state.stats[q.concept]={streak,attempts:prev.attempts+1,correct:prev.correct+Number(ok),due:now+hours*3600000};
 }
 function exercise(n){
- const kind=n%18,x=10+Math.floor(n/18)%83,y=x+1,z=x+2,w=x+3;
+ const kind=n%30,x=10+Math.floor(n/30)%83,y=x+1,z=x+2,w=x+3;
  if(kind<2){const cap=kind===0?3:2;return {id:'practice:'+n,concept:'slice',code:'a := make([]int, 2, '+cap+')\na[0], a[1] = '+x+', '+y+'\nb := append(a, '+z+')\nb[0] = '+w+'\nfmt.Println(a, b)',answer:'['+(cap===3?w:x)+' '+y+'] ['+w+' '+y+' '+z+']',explanation:cap===3?'Ёмкости хватает: массив общий.':'Ёмкости не хватает: append выделяет новый массив.'}}
  if(kind===2)return {id:'practice:'+n,concept:'channel',code:'ch := make(chan int, 1)\nch <- '+x+'\nclose(ch)\na, ok1 := <-ch\nb, ok2 := <-ch\nfmt.Println(a, ok1, b, ok2)',answer:x+' true 0 false',explanation:'Сначала значение из буфера, затем zero value и false.'};
  if(kind===3)return {id:'practice:'+n,concept:'map',code:'m := map[int]int{'+x+': 0}\na, ok1 := m['+x+']\nb, ok2 := m['+y+']\nfmt.Println(a, ok1, b, ok2)',answer:'0 true 0 false',explanation:'Comma-ok различает отсутствующий ключ и ключ с нулевым значением.'};
@@ -54,9 +54,24 @@ function exercise(n){
  if(kind===14)return {id:'practice:'+n,concept:'unicode',code:'s := "яGo"\nfor i, r := range s { fmt.Println(i, r) }\nfmt.Println(len(s)+'+x+')',answer:'0 1103\n2 71\n3 111\n'+(4+x),explanation:'range выдаёт байтовые индексы и Unicode code points; len считает байты.'};
  if(kind===15)return {id:'practice:'+n,concept:'pointer',code:'x := '+x+'\ny := '+y+'\np := &x\nq := p\nq = &y\n*q = '+z+'\nfmt.Println(x, y, *p)',answer:x+' '+z+' '+x,explanation:'Переприсваивание копии указателя не меняет исходный указатель.'};
  if(kind===16)return {id:'practice:'+n,concept:'array',code:'a := [3]int{'+x+', '+y+', '+z+'}\nb := a[:]\nb[1] = '+w+'\nfmt.Println(a)',answer:'['+x+' '+w+' '+z+']',explanation:'Срез от массива разделяет его элементы, в отличие от копирования массива.'};
- return {id:'practice:'+n,concept:'select',code:'var ch chan int\nselect {\ncase ch <- '+x+': fmt.Println('+x+')\ndefault: fmt.Println('+y+')\n}',answer:String(y),explanation:'Отправка в nil-канал не готова, выбирается default.'};
+ if(kind===17)return {id:'practice:'+n,concept:'select',code:'var ch chan int\nselect {\ncase ch <- '+x+': fmt.Println('+x+')\ndefault: fmt.Println('+y+')\n}',answer:String(y),explanation:'Отправка в nil-канал не готова, выбирается default.'};
+ const output=(concept,code,answer,explanation,imports=[])=>({id:'practice:'+n,concept,code,answer:String(answer),explanation,imports});
+ const choose=(concept,code,prompt,options,explanation,imports=[],fixedCode=null)=>({id:'practice:'+n,concept,code,prompt,options,answer:options[0],explanation,imports,fixedCode});
+ if(kind===18)return output('waitgroup','var wg sync.WaitGroup\nvar result int\nwg.Add(1)\ngo func(){ defer wg.Done(); result = '+x+' }()\nwg.Wait()\nfmt.Println(result)',x,'Done синхронизирован перед возвращением разблокированного Wait; чтение после Wait безопасно.',['sync']);
+ if(kind===19)return output('atomic','var v atomic.Int64\nv.Store('+x+')\nfmt.Println(v.Add(2), v.Load())',(x+2)+' '+(x+2),'Add возвращает новое значение; Load читает его.',['sync/atomic']);
+ if(kind===20)return output('cas','var v atomic.Int64\nv.Store('+x+')\na := v.CompareAndSwap('+y+', '+z+')\nb := v.CompareAndSwap('+x+', '+w+')\nfmt.Println(a, b, v.Load())','false true '+w,'Первый CAS не совпадает с текущим значением; второй обновляет его.',['sync/atomic']);
+ if(kind===21)return output('once','var once sync.Once\nv := '+x+'\nfor i:=0; i<3; i++ { once.Do(func(){v++}) }\nfmt.Println(v)',x+1,'Один экземпляр Once выполняет переданную функцию только один раз.',['sync']);
+ if(kind===22)return output('ctxcause','ctx, cancel := context.WithCancelCause(context.Background())\ne := errors.New("failure '+x+'")\ncancel(e)\nfmt.Println(ctx.Err()==context.Canceled, errors.Is(context.Cause(ctx), e))','true true','Err сообщает категорию отмены, Cause — установленную причину.',['context','errors']);
+ if(kind===23)return output('errors','base := errors.New("missing '+x+'")\ne := fmt.Errorf("load: %w", base)\nfmt.Println(e == base, errors.Is(e, base))','false true','Обёртка — другая ошибка, но errors.Is проходит по цепочке.',['errors']);
+ if(kind===24)return output('join','a := errors.New("first '+x+'")\nb := errors.New("second '+y+'")\ne := errors.Join(a,nil,b)\nfmt.Println(errors.Is(e,a),errors.Is(e,b),errors.Join(nil)==nil)','true true true','Join хранит обе ненулевые ошибки и игнорирует nil.',['errors']);
+ if(kind===25)return output('shadow','v := '+x+'\nif true { v := '+y+'; fmt.Println(v) }\nfmt.Println(v)',y+'\n'+x,'Короткое объявление во внутреннем блоке создаёт новую переменную.');
+ if(kind===26)return choose('mutex','var mu sync.Mutex\nremaining := '+x+'\nreserve := func(n int) bool {\n mu.Lock(); ok := remaining >= n; mu.Unlock()\n if !ok { return false }\n mu.Lock(); remaining -= n; mu.Unlock()\n return true\n}\n_ = reserve','reserve вызывается конкурентно с положительным n. Как исправить нарушение квоты?',['Один Lock на проверку и списание','Заменить первый Lock на RLock без изменения границ','Добавить ещё один Lock после return'],'Проверка и списание должны быть одной критической секцией; по отдельности они не защищают инвариант.',['sync'],'var mu sync.Mutex\nremaining := '+x+'\nreserve := func(n int) bool { mu.Lock(); defer mu.Unlock(); if remaining < n { return false }; remaining -= n; return true }\nfmt.Println(reserve('+x+'), reserve(1))');
+ if(kind===27)return choose('waitgroup','var wg sync.WaitGroup\nfor i:=0; i<'+x+'; i++ {\n go func(){ wg.Add(1); defer wg.Done() }()\n}\nwg.Wait()','Как устранить возможность преждевременного возврата Wait?',['Вызвать wg.Add(1) перед каждым go','Заменить Done на Wait','Вызвать Add после Wait'],'Положительный Add при нулевом счётчике должен предшествовать Wait; регистрация внутри горутины слишком поздняя.',['sync'],'var wg sync.WaitGroup\nfor i:=0; i<'+x+'; i++ { wg.Add(1); go func(){ defer wg.Done() }() }\nwg.Wait()\nfmt.Println("done")');
+ if(kind===28)return choose('context','ctx, cancel := context.WithCancel(context.Background())\nch := make(chan int)\ngo func(){ ch <- '+x+' }()\ncancel()\n<-ctx.Done()','Получателя больше нет. Как дать producer возможность завершиться при отмене?',['select с case ch <- value и case <-ctx.Done()','Добавить ещё один блокирующий send','Проверить ctx.Err только после send'],'Отмена должна участвовать в блокирующей операции; иначе producer может остаться в ожидании.',['context'],'ctx, cancel := context.WithCancel(context.Background())\nch := make(chan int)\ndone := make(chan struct{})\ngo func(){ defer close(done); select {case ch <- '+x+': case <-ctx.Done():} }()\ncancel()\n<-done\nfmt.Println("done")');
+ return choose('closeowner','ch := make(chan int)\nfor i:=0; i<'+x+'; i++ {\n go func(v int){ ch <- v; close(ch) }(i)\n}\nfor range ch {}','Как исправить закрытие общего канала несколькими producers?',['Дождаться всех producers и закрыть канал одним координатором','Закрыть канал в consumer после первого receive','Оставить close в каждом producer, но добавить sleep'],'Отправители должны закончить до единственного close; иначе возможен send on closed channel или повторный close.',['sync'],'ch := make(chan int)\nvar wg sync.WaitGroup\nfor i:=0; i<'+x+'; i++ { wg.Add(1); go func(v int){ defer wg.Done(); ch <- v }(i) }\ngo func(){ wg.Wait(); close(ch) }()\ncount:=0\nfor range ch {count++}\nfmt.Println(count)');
+
 }
-const TEMPLATE_COUNT=18;
+const TEMPLATE_COUNT=30;
 // Rotate real templates and concepts, not just numeric parameters.
 function nextExercise(state,excluded=[],now=Date.now(),rng=Math.random){
  state.practiceHistory ||= {};
@@ -71,7 +86,7 @@ function nextExercise(state,excluded=[],now=Date.now(),rng=Math.random){
  const kind=candidates[0].kind,variant=state.practiceVariants[kind]||0;
  const e=exercise(kind+TEMPLATE_COUNT*variant);
  history[kind]=now;state.practiceVariants[kind]=variant+1;state.lastPracticeConcept=e.concept;
- return {...e,template:kind};
+ return {...e,template:kind,choices:e.options?shuffle(e.options,rng):null};
 }
 const api={concepts,pool,nextQuestions,record,markShown,exercise,nextExercise,TEMPLATE_COUNT};
 if(typeof module!=='undefined')module.exports=api;else root.GoForgeDaily=api;

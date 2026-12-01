@@ -57,6 +57,9 @@ jobs:
           node --check gym/tools/build-concurrency-media.cjs
           node --check gym/ci-mode-check.cjs
           node --check gym/theory-check.cjs
+      - name: Execute Daily Go examples with race detector
+        if: steps.mode.outputs.full == 'true'
+        run: node gym/daily-go-check.cjs
       - name: Compile every isolated online kata fixture
         if: steps.mode.outputs.full == 'true'
         run: node gym/runner-check.cjs
