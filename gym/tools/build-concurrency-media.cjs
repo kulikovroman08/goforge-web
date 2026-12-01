@@ -17226,6 +17226,538 @@ for (const spec of [
  if(index<0)throw Error('Unknown Context spec: '+spec.id);
  specs[index]=spec;
 }
+// Context prechecks, inheritance and ownership scenarios.
+for (const spec of [
+  {
+    "id": "context-timeout-parent",
+    "title": "Проверка родителя",
+    "alt": "Проверка parent.Err до создания ребёнка: отменённый родитель возвращает ошибку даже при неположительном timeout; активный родитель допускает проверку бюджета.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Parent",
+            "Err: Canceled",
+            "уже отменён",
+            6
+          ],
+          [
+            "CallWithTimeout",
+            "parent.Err()",
+            "первый шаг",
+            4
+          ],
+          [
+            "Callback",
+            "Не вызван",
+            "работа не начата",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "if err := parent.Err(); err != nil { return err }",
+        "note": "Отменённый родитель: возвращаем его ошибку."
+      },
+      {
+        "nodes": [
+          [
+            "Parent",
+            "Err: Canceled",
+            "первая проверка",
+            6
+          ],
+          [
+            "Timeout",
+            "0 ms",
+            "не проверяется",
+            7
+          ],
+          [
+            "Return",
+            "Canceled",
+            "без callback",
+            6
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "// parent.Err() has precedence",
+        "note": "Даже при timeout=0 возвращается ошибка родителя."
+      },
+      {
+        "nodes": [
+          [
+            "Parent",
+            "Err: nil",
+            "активен",
+            5
+          ],
+          [
+            "Timeout",
+            "Проверка <= 0",
+            "следующий шаг",
+            4
+          ],
+          [
+            "Callback",
+            "Пока не вызван",
+            "нужен активный child",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "// Alternative: parent is active",
+        "note": "Другой сценарий: продолжаем проверку бюджета."
+      }
+    ]
+  },
+  {
+    "id": "context-timeout-race",
+    "title": "Проверка ребёнка и гонка времени",
+    "alt": "После успешной проверки child.Err родитель может отмениться до вызова callback. Callback получает уже отменённый контекст.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Parent",
+            "Активен",
+            "Done: open",
+            5
+          ],
+          [
+            "Child",
+            "Err: nil",
+            "проверка пройдена",
+            5
+          ],
+          [
+            "Callback",
+            "Ещё не вызван",
+            "следующий шаг",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "if err := ctx.Err(); err != nil { return err }",
+        "note": "Проверка состояния не резервирует активность контекста."
+      },
+      {
+        "nodes": [
+          [
+            "Parent",
+            "cancel()",
+            "отмена",
+            6
+          ],
+          [
+            "Child",
+            "Done: closed",
+            "Err: Canceled",
+            6
+          ],
+          [
+            "Callback",
+            "Ещё не вызван",
+            "окно между шагами",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "// Cancellation between check and call",
+        "note": "Отмена произошла после проверки, до вызова."
+      },
+      {
+        "nodes": [
+          [
+            "Child",
+            "Err: Canceled",
+            "Done: closed",
+            6
+          ],
+          [
+            "Callback",
+            "call(ctx)",
+            "учитывает отмену",
+            5
+          ],
+          [
+            "Return",
+            "Ошибка callback",
+            "без подмены",
+            5
+          ]
+        ],
+        "links": [
+          "arrow",
+          "arrow"
+        ],
+        "code": "return call(ctx)",
+        "note": "Callback должен самостоятельно реагировать на отмену."
+      }
+    ]
+  },
+  {
+    "id": "request-id-inherit",
+    "title": "Отмена и deadline",
+    "alt": "WithValue сохраняет родительские Done, Err и deadline. При отмене родителя request ID остаётся доступным.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Parent",
+            "Done: open",
+            "deadline: D",
+            5
+          ],
+          [
+            "valueCtx",
+            "ID = req-42",
+            "deadline: D",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "child := WithRequestID(parent, \"req-42\")",
+        "note": "WithValue добавляет значение, но не новый deadline."
+      },
+      {
+        "nodes": [
+          [
+            "Parent",
+            "Done: closed",
+            "Err: Canceled",
+            6
+          ],
+          [
+            "valueCtx",
+            "Done: closed",
+            "Err: Canceled",
+            6
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "cancelParent()",
+        "note": "Производный valueCtx делегирует Done и Err родителю."
+      },
+      {
+        "nodes": [
+          [
+            "valueCtx",
+            "ID = req-42",
+            "Err: Canceled",
+            6
+          ],
+          [
+            "Value(key)",
+            "req-42, true",
+            "значение сохранено",
+            5
+          ]
+        ],
+        "links": [
+          "arrow"
+        ],
+        "code": "RequestIDFromContext(child)",
+        "note": "Отмена не удаляет сохранённые метаданные."
+      }
+    ]
+  },
+  {
+    "id": "cancel-cause-defer",
+    "title": "Возвращаемое значение и defer",
+    "alt": "При успешном callback выражение return context.Cause(ctx) вычисляет nil до defer cancel(nil); затем контекст отменяется, но возвращаемый результат остаётся nil.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Callback",
+            "return nil",
+            "успех",
+            5
+          ],
+          [
+            "Child",
+            "Cause: nil",
+            "активен",
+            5
+          ],
+          [
+            "Defer",
+            "cancel(nil)",
+            "зарегистрирован",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "defer cancel(nil)",
+        "note": "Сценарий: родитель остаётся активным."
+      },
+      {
+        "nodes": [
+          [
+            "Child",
+            "Cause: nil",
+            "чтение",
+            5
+          ],
+          [
+            "Return",
+            "nil",
+            "результат вычислен",
+            5
+          ],
+          [
+            "Defer",
+            "cancel(nil)",
+            "ещё не выполнен",
+            7
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "return context.Cause(ctx)",
+        "note": "Сначала вычисляется выражение return."
+      },
+      {
+        "nodes": [
+          [
+            "Defer",
+            "cancel(nil)",
+            "выполняется",
+            6
+          ],
+          [
+            "Child",
+            "Cause: Canceled",
+            "контекст отменён",
+            6
+          ],
+          [
+            "Return",
+            "nil",
+            "результат сохранён",
+            5
+          ]
+        ],
+        "links": [
+          "arrow",
+          "none"
+        ],
+        "code": "// deferred cleanup after result evaluation",
+        "note": "Очистка не меняет неназванный результат функции."
+      }
+    ]
+  },
+  {
+    "id": "send-context-nil",
+    "title": "Nil-канал",
+    "alt": "Nil-канал отключает send-case. При открытом Done select ждёт; закрытие Done позволяет вернуть Err. Если Done тоже nil, коммуникаций нет.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "Send",
+            "out = nil",
+            "case отключён",
+            7
+          ],
+          [
+            "select",
+            "Ожидание",
+            "нет готовых case",
+            6
+          ],
+          [
+            "Done",
+            "open",
+            "ещё не готов",
+            7
+          ]
+        ],
+        "links": [
+          "none",
+          "none"
+        ],
+        "code": "var out chan int",
+        "note": "При отменяемом ctx функция ждёт сигнал отмены."
+      },
+      {
+        "nodes": [
+          [
+            "Send",
+            "out = nil",
+            "case отключён",
+            7
+          ],
+          [
+            "select",
+            "Done выбран",
+            "return ctx.Err()",
+            5
+          ],
+          [
+            "Done",
+            "closed",
+            "готов",
+            6
+          ]
+        ],
+        "links": [
+          "none",
+          "arrow"
+        ],
+        "code": "case <-ctx.Done(): return ctx.Err()",
+        "note": "Закрытие Done позволяет завершить ожидание."
+      },
+      {
+        "nodes": [
+          [
+            "Send",
+            "out = nil",
+            "case отключён",
+            7
+          ],
+          [
+            "select",
+            "Нет выхода",
+            "ожидание навсегда",
+            6
+          ],
+          [
+            "Done",
+            "nil",
+            "case отключён",
+            7
+          ]
+        ],
+        "links": [
+          "none",
+          "none"
+        ],
+        "code": "// Alternative: context.Background()",
+        "note": "При двух nil-каналах select не завершится."
+      }
+    ]
+  },
+  {
+    "id": "send-context-closed",
+    "title": "Закрытый канал и владение",
+    "alt": "Координатор ждёт завершения всех отправителей через WaitGroup и только затем закрывает out. Конкурентный close при отправке нарушает контракт и может вызвать panic.",
+    "frames": [
+      {
+        "nodes": [
+          [
+            "G1",
+            "send",
+            "активен",
+            4
+          ],
+          [
+            "out",
+            "open",
+            "владелец ждёт",
+            5
+          ],
+          [
+            "G2",
+            "send",
+            "активен",
+            4
+          ]
+        ],
+        "links": [
+          "arrow",
+          "bi"
+        ],
+        "code": "// Producers still sending",
+        "note": "Закрывать канал пока нельзя."
+      },
+      {
+        "nodes": [
+          [
+            "G1",
+            "Done()",
+            "завершён",
+            5
+          ],
+          [
+            "WaitGroup",
+            "Wait() вернулся",
+            "счётчик: 0",
+            5
+          ],
+          [
+            "G2",
+            "Done()",
+            "завершён",
+            5
+          ]
+        ],
+        "links": [
+          "arrow",
+          "bi"
+        ],
+        "code": "wg.Wait()",
+        "note": "Координатор дождался завершения отправителей."
+      },
+      {
+        "nodes": [
+          [
+            "Producers",
+            "Нет отправок",
+            "все завершены",
+            7
+          ],
+          [
+            "Owner",
+            "close(out)",
+            "один вызов",
+            5
+          ],
+          [
+            "out",
+            "closed",
+            "читать допустимо",
+            6
+          ]
+        ],
+        "links": [
+          "none",
+          "arrow"
+        ],
+        "code": "close(out)",
+        "note": "Контекст не защищает от panic при конкурентном close."
+      }
+    ]
+  }
+]) {
+ const index=specs.findIndex(s=>s.id===spec.id);
+ if(index<0)throw Error('Unknown Context spec: '+spec.id);
+ specs[index]=spec;
+}
 const ascii=s=>Array.from(s,c=>c.charCodeAt(0));
 const le=n=>[n&255,n>>>8&255];
 const be=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
