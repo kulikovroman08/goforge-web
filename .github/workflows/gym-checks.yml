@@ -42,6 +42,9 @@ jobs:
         run: go test -run '^$' ./...
       - name: Validate JavaScript syntax
         run: |
+          node --check gym/daily-model.js
+          node --check gym/daily.js
+          node gym/daily-check.cjs
           node --check gym/app.js
           node --check gym/runner.js
           node --check gym/runner-check.cjs
@@ -54,6 +57,9 @@ jobs:
           node --check gym/tools/build-concurrency-media.cjs
           node --check gym/ci-mode-check.cjs
           node --check gym/theory-check.cjs
+      - name: Execute Daily Go examples with race detector
+        if: steps.mode.outputs.full == 'true'
+        run: node gym/daily-go-check.cjs
       - name: Compile every isolated online kata fixture
         if: steps.mode.outputs.full == 'true'
         run: node gym/runner-check.cjs
