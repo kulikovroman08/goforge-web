@@ -1,0 +1,36 @@
+(function(root){'use strict';
+const concepts=[["slice","dedupe","Slice","len — число элементов, cap — предел расширения среза. append может переиспользовать массив или выделить новый.","Что гарантирует append при недостаточной ёмкости?","Новый backing array","Изменение len исходного среза","Panic","https://go.dev/ref/spec#Appending_and_copying_slices"],["map","map-count","Map","Чтение nil map возвращает zero value, запись вызывает panic. Порядок обхода не задан.","Как отличить отсутствующий ключ от нулевого значения?","Comma-ok","Сравнить значение с нулём","Проверить cap(map)","https://go.dev/ref/spec#Map_types"],["interface","typednil","Интерфейсы","Интерфейс с динамическим типом *T и nil-значением не равен nil.","Почему error с nil *MyError не равен nil?","Есть динамический тип","error всегда содержит строку","Указатель автоматически создаёт объект","https://go.dev/ref/spec#Interface_types"],["errors","errors","Ошибки","%w сохраняет обёрнутую ошибку; errors.Is проверяет соответствие, errors.As извлекает подходящий тип.","Как найти sentinel error внутри обёртки?","errors.Is","Сравнить err.Error()","errors.As с указателем на строку","https://pkg.go.dev/errors@go1.23.0"],["channel","channel-merge","Каналы","Отправка в закрытый канал вызывает panic. После исчерпания закрытого канала чтение возвращает zero value и false.","Что вернёт чтение из закрытого и пустого chan int через comma-ok?","0, false","0, true","Panic","https://go.dev/ref/spec#Receive_operator"],["select","select-first","Select","Если несколько коммуникаций готовы, select выбирает одну псевдослучайно. default используется только если ни одна не готова.","Гарантирует ли первая ветка select приоритет?","Нет","Да, всегда","Только для ctx.Done()","https://go.dev/ref/spec#Select_statements"],["mutex","race","Синхронизация","Mutex защищает критическую секцию. Проверка и изменение общего инварианта должны быть одной неделимой операцией.","Достаточно ли отдельно защитить чтение и запись остатка квоты?","Нет, проверка и списание должны быть неделимыми","Да, если обе операции используют Mutex","Да, если остаток int64","https://go.dev/ref/mem"],["context","concurrency-send-context","Context","Отмена передаёт сигнал через Done, но не завершает горутины принудительно. Вызывай cancel для освобождения ресурсов.","Что гарантирует cancel()?","Запрос отмены, а не завершение работы","Остановку всех горутин","Откат транзакции","https://pkg.go.dev/context@go1.23.0"],["worker","worker-pool","Worker pool","Фиксированный пул ограничивает число одновременно работающих workers. Ёмкость очереди отдельно ограничивает буфер.","Что ограничивает capacity канала задач?","Число элементов в буфере","Общее число producers","Число активных workers","https://go.dev/blog/pipelines"],["defer","defer-cleanup","Defer","Аргументы deferred вызова вычисляются при регистрации; вызовы идут в обратном порядке.","В каком порядке выполняются defer одной функции?","LIFO","FIFO","Случайном","https://go.dev/ref/spec#Defer_statements"],["runtime","event-pointer","Память","Escape analysis помогает компилятору выбрать размещение значений. Указатель сам по себе не гарантирует heap allocation.","Означает ли указатель обязательную аллокацию в heap?","Нет","Да","Только для int","https://go.dev/doc/gc-guide"],["pg","pg-transaction","PostgreSQL","Бизнес-изменение и outbox-запись сохраняют в одной транзакции; внешняя публикация сама по себе не входит в транзакцию БД.","Что нужно для атомарности бизнес-записи и outbox?","Одна транзакция БД","Два независимых commit","Один общий context","https://www.postgresql.org/docs/current/tutorial-transactions.html"],["kafka","kafka-ack","Kafka","Commit offset после успешной обработки допускает повтор при сбое между обработкой и commit.","Что возможно при сбое после обработки, но до commit offset?","Повторная обработка","Гарантированная потеря сообщения","Автоматический откат внешней БД","https://kafka.apache.org/documentation/#semantics"],["retry","retry","Надёжность","Повтор операции с побочным эффектом требует идемпотентности или иной защиты от дубликатов.","Что важно при retry создания платежа?","Идемпотентность операции","Повторять без ограничений","Всегда игнорировать timeout","https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2"]].map(([id,task,title,rule,question,a,b,c,source])=>({id,task,title,rule,question,options:[a,b,c],source}));
+const shuffle=(a,rng=Math.random)=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function pool(catalog,bank){return concepts.flatMap(c=>{
+ const t=catalog.find(t=>t.id===c.task);
+ const rows=[{id:c.id+'|interview',concept:c.id,question:c.question,options:c.options,correct:0,explanation:c.rule,interview:true}];
+ if(t)for(const q of [...(t.quiz||[]),...(bank[t.id]||[])])if(Array.isArray(q[1])&&Number.isInteger(q[2])&&q[2]>=0&&q[2]<q[1].length&&new Set(q[1]).size===q[1].length)rows.push({id:c.id+'|'+q[0],concept:c.id,question:q[0],options:q[1],correct:q[2],explanation:q[3],interview:false});
+ return [...new Map(rows.map(q=>[q.id,q])).values()];
+})}
+function nextQuestions(rows,state,count=7,now=Date.now(),rng=Math.random){
+ const seen=state.seen||{},stats=state.stats||{};
+ const sorted=shuffle(rows,rng).sort((a,b)=>{
+ const due=x=>!stats[x.concept]||stats[x.concept].due<=now?0:1;
+ return due(a)-due(b)||(seen[a.id]||0)-(seen[b.id]||0);
+ });
+ const result=[],used=new Set();
+ for(const q of sorted)if(!used.has(q.concept)&&result.length<count){result.push(q);used.add(q.concept)}
+ for(const q of sorted)if(result.length<count&&!result.includes(q))result.push(q);
+ return result.map(q=>({...q,choices:shuffle(q.options.map((label,i)=>({label,correct:i===q.correct})),rng)}));
+}
+function record(state,q,ok,now=Date.now()){
+ if(!q.id.startsWith('practice:'))state.seen[q.id]=now;
+ const prev=state.stats[q.concept]||{streak:0,attempts:0,correct:0};
+ const streak=ok?prev.streak+1:0;
+ const hours=ok?[24,72,168,336,720][Math.min(streak-1,4)]:3;
+ state.stats[q.concept]={streak,attempts:prev.attempts+1,correct:prev.correct+Number(ok),due:now+hours*3600000};
+}
+function exercise(n){
+ const kind=n%4,x=10+Math.floor(n/4)%83,y=x+1,z=x+2,w=x+3;
+ if(kind<2){const cap=kind===0?3:2;return {id:'practice:'+n,concept:'slice',code:'a := make([]int, 2, '+cap+')\na[0], a[1] = '+x+', '+y+'\nb := append(a, '+z+')\nb[0] = '+w+'\nfmt.Println(a, b)',answer:'['+(cap===3?w:x)+' '+y+'] ['+w+' '+y+' '+z+']',explanation:cap===3?'Ёмкости хватает: массив общий.':'Ёмкости не хватает: append выделяет новый массив.'}}
+ if(kind===2)return {id:'practice:'+n,concept:'channel',code:'ch := make(chan int, 1)\nch <- '+x+'\nclose(ch)\na, ok1 := <-ch\nb, ok2 := <-ch\nfmt.Println(a, ok1, b, ok2)',answer:x+' true 0 false',explanation:'Сначала значение из буфера, затем zero value и false.'};
+ return {id:'practice:'+n,concept:'map',code:'m := map[int]int{'+x+': 0}\na, ok1 := m['+x+']\nb, ok2 := m['+y+']\nfmt.Println(a, ok1, b, ok2)',answer:'0 true 0 false',explanation:'Comma-ok различает отсутствующий ключ и ключ с нулевым значением.'};
+}
+const api={concepts,pool,nextQuestions,record,exercise};
+if(typeof module!=='undefined')module.exports=api;else root.GoForgeDaily=api;
+})(typeof window!=='undefined'?window:globalThis);
