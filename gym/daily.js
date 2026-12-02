@@ -60,11 +60,11 @@ function practice(retry=null){
  const area=document.getElementById('result');
  if(!result.finished){area.innerHTML='<p class="bad">Неверно. Осталось попыток: '+(3-attempts)+'</p><p>'+esc(result.hint)+'</p>';document.getElementById('attempt').textContent='Попытка '+(attempts+1)+' из 3';return}
  finished=true;controls.forEach(x=>x.disabled=true);session.practice=result.ok;
- area.innerHTML='<p class="'+(result.ok?'good':'bad')+'">'+(result.ok?'Верно':'Три ошибки. Точный ответ:')+'</p><pre>'+esc(e.answer)+'</pre><h3>Разбор</h3><p>'+esc(e.walkthrough)+'</p>'+(e.fixedCode?'<h3>Пример исправления</h3><pre>'+esc(e.fixedCode)+'</pre>':'');
+ area.innerHTML='<p class="'+(result.ok?'good':'bad')+'">'+(result.ok?'Верно':'Три ошибки. Точный ответ:')+'</p><pre>'+esc(e.answer)+'</pre><h3>Пошаговый разбор</h3><ol>'+e.walkthrough.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>'+(e.fixedCode?'<h3>Пример исправления</h3><pre>'+esc(e.fixedCode)+'</pre>':'');
  if(!result.ok)btn('Решить похожую задачу',()=>practice(M.retryExercise(state,e)));
  else btn('Завершить тренировку',finish);
  }
- if(e.options){const area=document.getElementById('practice-choices');for(const option of e.choices){const b=document.createElement('button');b.textContent=option;b.onclick=()=>{grade(option);b.disabled=true};controls.push(b);area.append(b)}}
+ if(e.options){const area=document.getElementById('practice-choices');for(const option of e.choices){const b=document.createElement('button');b.textContent=option;b.onclick=()=>grade(option);controls.push(b);area.append(b)}}
  else{const input=document.getElementById('answer');controls.push(input,btn('Проверить',()=>grade(input.value)))}
  btn('На главную',home);
 }

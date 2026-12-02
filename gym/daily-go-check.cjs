@@ -13,6 +13,12 @@ try {
   blocks.push('func(){\n'+code+'\n}()\nfmt.Println("DAILY-END")');
   expected.push(answer.trim().replace(/\s+/g,' '));
  }
+ for(const v of [0,41,82])for(const k of [26,28]){
+ const e=M.alternateExercise(k+v*M.TEMPLATE_COUNT);
+ for(const p of e.imports||[])imports.add(p);
+ blocks.push('func(){\n'+e.fixedCode+'\n}()\nfmt.Println("DAILY-END")');
+ expected.push(e.fixedAnswer);
+ }
  const source='package main\nimport (\n'+[...imports].map(x=>JSON.stringify(x)).join('\n')+'\n)\nfunc main(){\n'+blocks.join('\n')+'\n}\n';
  const file=path.join(dir,'main.go');fs.writeFileSync(file,source);
  const out=execFileSync('go',['run','-race',file],{encoding:'utf8',timeout:180000});

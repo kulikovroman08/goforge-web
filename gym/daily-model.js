@@ -73,9 +73,30 @@ function rawExercise(n){
 }
 
 const hintsByConcept={slice:['Отметь len и cap каждого среза.','Проверь, делят ли срезы backing array после append.'],map:['Различай наличие ключа и его значение.','Проверь, копируется ли содержимое map при присваивании.'],channel:['Отметь значения в буфере перед close.','Различай чтение оставшихся значений и чтение после исчерпания.'],defer:['Отметь момент регистрации defer.','Различай вычисление аргумента и чтение переменной замыканием.'],mutex:['Найди границы критической секции.','Проверь, может ли состояние измениться между проверкой и записью.'],context:['Найди операцию, на которой worker может ждать.','Проверь, участвует ли сигнал отмены непосредственно в этой операции.']};
+
+const stepsByKind={
+0:['Срез a имеет свободное место в backing array.','append записывает новый элемент в этот же массив.','Изменение b[0] видно и через a.'],
+1:['Длина a равна capacity.','append выделяет новый массив и копирует элементы.','Изменение b[0] не затрагивает a.'],
+2:['В буфер записано одно значение.','close запрещает новые отправки, но оставляет данные.','Первое чтение извлекает значение и true; второе возвращает 0 и false.'],
+3:['Первый ключ присутствует со значением 0.','Второй ключ отсутствует, поэтому чтение также даёт 0.','Флаг ok различает эти случаи.'],
+4:['При регистрации defer сохраняется исходный аргумент.','Присваивание меняет x, обычный Println печатает новое значение.','При выходе main отложенный вызов печатает сохранённое значение.'],
+10:['Трёхиндексное выражение ограничивает capacity до длины.','append создаёт новый массив.','Запись через b не изменяет исходный массив.'],
+11:['Присваивание b := m оставляет общую map.','Инкремент через b изменяет запись в этой map.','Чтение через m показывает обновлённое значение.'],
+12:['Defer регистрирует замыкание, а не значение x.','Присваивание меняет x; обычный Println печатает новое значение.','Замыкание при выходе читает новое значение.'],
+13:['В буфере два значения в порядке отправки.','close сохраняет оба значения.','range выводит их и завершается после исчерпания.'],
+26:['Первый Lock защищает только проверку.','Другой вызов может списать остаток между проверкой и списанием.','Один Lock должен охватывать обе операции.'],
+28:['Producer может заблокироваться на send без получателя.','Cancel не прерывает обычный send автоматически.','Select с Done позволяет выйти из ожидания; done подтверждает завершение.']
+};
+function alternateExercise(n){
+ const kind=n%30,x=10+Math.floor(n/30)%83,y=x+3;
+ const e=rawExercise(n);
+ if(kind===26)return {...e,variantStyle:1,code:'var mu sync.Mutex\ncredits := '+y+'\ncharge := func(cost int) bool {\n mu.Lock()\n available := credits\n mu.Unlock()\n if cost > available { return false }\n mu.Lock()\n credits = credits - cost\n mu.Unlock()\n return true\n}\n_ = charge',prompt:'charge вызывается конкурентно с положительным cost. Как сохранить неотрицательный остаток?',options:['Удерживать один Lock от чтения остатка до списания','Проверять credits только перед вызовом charge','Захватывать Lock только для записи'],answer:'Удерживать один Lock от чтения остатка до списания',fixedCode:'var mu sync.Mutex\ncredits := '+y+'\ncharge := func(cost int) bool { mu.Lock(); defer mu.Unlock(); if cost > credits { return false }; credits -= cost; return true }\nfmt.Println(charge('+y+'), charge(1))',fixedAnswer:'true false'};
+ if(kind===28)return {...e,variantStyle:1,code:'ctx, stop := context.WithCancel(context.Background())\ninput := make(chan int)\ngo func(){ value := <-input; fmt.Println(value+'+y+') }()\nstop()\n<-ctx.Done()',prompt:'Отправителя больше нет. Как завершить ожидающего consumer?',options:['Выполнять receive в select с веткой ctx.Done()','Проверить ctx.Err только после receive','Увеличить capacity входного канала'],answer:'Выполнять receive в select с веткой ctx.Done()',fixedCode:'ctx, stop := context.WithCancel(context.Background())\ninput := make(chan int)\ndone := make(chan struct{})\ngo func(){ defer close(done); select {case v:=<-input: fmt.Println(v+'+y+'); case <-ctx.Done():} }()\nstop()\n<-done\nfmt.Println("done")',fixedAnswer:'done'};
+ return e;
+}
 function exercise(n){
  const e=rawExercise(n),kind=n%30;
- return {...e,template:kind,hints:hintsByConcept[e.concept]||['Проследи значения и порядок операций по строкам.','Проверь гарантии механизма: '+concepts.find(c=>c.id===e.concept).title+'.'],walkthrough:e.explanation};
+ return {...e,template:kind,hints:hintsByConcept[e.concept]||['Проследи значения и порядок операций по строкам.','Проверь гарантии механизма: '+concepts.find(c=>c.id===e.concept).title+'.'],walkthrough:stepsByKind[kind]||[e.explanation]};
 }
 function retryExercise(state,previous,now=Date.now()){
  state.practiceHistory ||= {};state.practiceVariants ||= {};
@@ -85,9 +106,16 @@ function retryExercise(state,previous,now=Date.now()){
  const kind=(other.length?other:kinds).sort((a,b)=>(state.practiceHistory[a]??-1)-(state.practiceHistory[b]??-1))[0];
  let variant=state.practiceVariants[kind]||0;
  let e=exercise(kind+TEMPLATE_COUNT*variant);
- // Single-template families get a different data set and a harmless code change.
  if(e.code===previous.code){variant++;e=exercise(kind+TEMPLATE_COUNT*variant)}
- if(kind===previous.template)e={...e,code:'// Повтор: проследи операции в новом примере.\n'+e.code};
+ if(kind===previous.template){
+   if((kind===26||kind===28)&&!previous.variantStyle){
+     e={...e,...alternateExercise(kind+TEMPLATE_COUNT*variant),walkthrough:kind===26?stepsByKind[26]:['Consumer блокируется на receive без отправителя.','Обычное чтение не реагирует на cancel.','Select с Done и отдельный done позволяют остановить и дождаться worker.']};
+   }else if(kind!==26&&kind!==28){
+     // Rename a local binding consistently, in addition to advancing the data seed.
+     const names={5:'x',6:'a',7:'p',8:'ch',9:'v',14:'s',15:'x',16:'a',17:'ch',18:'result',19:'v',20:'v',21:'once',22:'ctx',23:'base',24:'a',25:'v',27:'wg',29:'ch'};
+     const name=names[kind];if(name){const re=new RegExp('\\b'+name+'\\b','g'),next=previous.code.includes('retryValue')?name+'Next':'retryValue';e={...e,code:e.code.replace(re,next),fixedCode:e.fixedCode?.replace(re,next)}}
+   }
+ }
  state.practiceVariants[kind]=variant+1;state.practiceHistory[kind]=now;state.lastPracticeConcept=family;
  return {...e,choices:e.options?shuffle(e.options):null};
 }
@@ -116,6 +144,6 @@ function nextExercise(state,excluded=[],now=Date.now(),rng=Math.random){
  history[kind]=now;state.practiceVariants[kind]=variant+1;state.lastPracticeConcept=e.concept;
  return {...e,template:kind,choices:e.options?shuffle(e.options,rng):null};
 }
-const api={concepts,pool,nextQuestions,record,markShown,exercise,nextExercise,retryExercise,gradePractice,TEMPLATE_COUNT};
+const api={concepts,pool,nextQuestions,record,markShown,exercise,nextExercise,retryExercise,gradePractice,alternateExercise,TEMPLATE_COUNT};
 if(typeof module!=='undefined')module.exports=api;else root.GoForgeDaily=api;
 })(typeof window!=='undefined'?window:globalThis);
