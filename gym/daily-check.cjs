@@ -35,3 +35,7 @@ const e=M.nextExercise(practiceState,['slice','channel','map'],now+100);
 assert(!['slice','channel','map'].includes(e.concept));
 for(let n=0;n<2490;n++){const e=M.exercise(n);assert(M.concepts.some(c=>c.id===e.concept));if(e.options){assert.equal(e.options.filter(o=>o===e.answer).length,1);assert(e.prompt&&e.fixedCode)}}
 console.log('Daily model checks: PASS; questions='+rows.length);
+
+for(let k=0;k<M.TEMPLATE_COUNT;k++){const s={stats:{},seen:{},practiceVariants:{},practiceHistory:{}},e=M.exercise(k);for(let n=0;n<3;n++){const r=M.gradePractice(s,e,n,'__wrong__',now+n);assert.equal(r.finished,n===2);assert.equal(Boolean(r.answer),n===2);if(n<2)assert(r.hint)}assert.equal(s.stats[e.concept].streak,0);const retry=M.retryExercise(s,e,now+4);assert.equal(retry.concept,e.concept);assert(retry.code!==e.code);const ok=M.gradePractice(s,retry,0,retry.answer,now+5);assert(ok.ok)}
+
+for(const k of [26,28]){const e=M.exercise(k),s={practiceVariants:{[k]:1},practiceHistory:{}};const r=M.retryExercise(s,e);assert(r.variantStyle===1);assert(r.code!==e.code);assert(r.prompt!==e.prompt);assert(r.fixedAnswer);assert(M.retryExercise(s,r).code!==r.code)}
