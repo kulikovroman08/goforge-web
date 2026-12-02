@@ -45,6 +45,7 @@ jobs:
           node --check gym/daily-model.js
           node --check gym/daily.js
           node gym/daily-check.cjs
+          node gym/daily-reading-check.cjs
           node --check gym/app.js
           node --check gym/runner.js
           node --check gym/runner-check.cjs
