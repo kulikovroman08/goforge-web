@@ -14,7 +14,7 @@ try {
   expected.push(answer.trim().replace(/\s+/g,' '));
  }
  for(const v of [0,41,82])for(const k of [26,28]){
- const e=M.alternateExercise(k+v*M.TEMPLATE_COUNT);
+ const e=M.alternateExercise(k+v*30);
  for(const p of e.imports||[])imports.add(p);
  blocks.push('func(){\n'+e.fixedCode+'\n}()\nfmt.Println("DAILY-END")');
  expected.push(e.fixedAnswer);
