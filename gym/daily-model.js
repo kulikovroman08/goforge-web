@@ -36,7 +36,7 @@ function record(state,q,ok,now=Date.now()){
  const hours=ok?[24,72,168,336,720][Math.min(streak-1,4)]:3;
  state.stats[q.concept]={streak,attempts:prev.attempts+1,correct:prev.correct+Number(ok),due:now+hours*3600000};
 }
-function exercise(n){
+function rawExercise(n){
  const kind=n%30,x=10+Math.floor(n/30)%83,y=x+1,z=x+2,w=x+3;
  if(kind<2){const cap=kind===0?3:2;return {id:'practice:'+n,concept:'slice',code:'a := make([]int, 2, '+cap+')\na[0], a[1] = '+x+', '+y+'\nb := append(a, '+z+')\nb[0] = '+w+'\nfmt.Println(a, b)',answer:'['+(cap===3?w:x)+' '+y+'] ['+w+' '+y+' '+z+']',explanation:cap===3?'Ёмкости хватает: массив общий.':'Ёмкости не хватает: append выделяет новый массив.'}}
  if(kind===2)return {id:'practice:'+n,concept:'channel',code:'ch := make(chan int, 1)\nch <- '+x+'\nclose(ch)\na, ok1 := <-ch\nb, ok2 := <-ch\nfmt.Println(a, ok1, b, ok2)',answer:x+' true 0 false',explanation:'Сначала значение из буфера, затем zero value и false.'};
@@ -71,6 +71,34 @@ function exercise(n){
  return choose('closeowner','ch := make(chan int)\nfor i:=0; i<'+x+'; i++ {\n go func(v int){ ch <- v; close(ch) }(i)\n}\nfor range ch {}','Как исправить закрытие общего канала несколькими producers?',['Дождаться всех producers и закрыть канал одним координатором','Закрыть канал в consumer после первого receive','Оставить close в каждом producer, но добавить sleep'],'Отправители должны закончить до единственного close; иначе возможен send on closed channel или повторный close.',['sync'],'ch := make(chan int)\nvar wg sync.WaitGroup\nfor i:=0; i<'+x+'; i++ { wg.Add(1); go func(v int){ defer wg.Done(); ch <- v }(i) }\ngo func(){ wg.Wait(); close(ch) }()\ncount:=0\nfor range ch {count++}\nfmt.Println(count)');
 
 }
+
+const hintsByConcept={slice:['Отметь len и cap каждого среза.','Проверь, делят ли срезы backing array после append.'],map:['Различай наличие ключа и его значение.','Проверь, копируется ли содержимое map при присваивании.'],channel:['Отметь значения в буфере перед close.','Различай чтение оставшихся значений и чтение после исчерпания.'],defer:['Отметь момент регистрации defer.','Различай вычисление аргумента и чтение переменной замыканием.'],mutex:['Найди границы критической секции.','Проверь, может ли состояние измениться между проверкой и записью.'],context:['Найди операцию, на которой worker может ждать.','Проверь, участвует ли сигнал отмены непосредственно в этой операции.']};
+function exercise(n){
+ const e=rawExercise(n),kind=n%30;
+ return {...e,template:kind,hints:hintsByConcept[e.concept]||['Проследи значения и порядок операций по строкам.','Проверь гарантии механизма: '+concepts.find(c=>c.id===e.concept).title+'.'],walkthrough:e.explanation};
+}
+function retryExercise(state,previous,now=Date.now()){
+ state.practiceHistory ||= {};state.practiceVariants ||= {};
+ const family=previous.concept;
+ const kinds=Array.from({length:TEMPLATE_COUNT},(_,i)=>i).filter(i=>exercise(i).concept===family);
+ const other=kinds.filter(i=>i!==previous.template);
+ const kind=(other.length?other:kinds).sort((a,b)=>(state.practiceHistory[a]??-1)-(state.practiceHistory[b]??-1))[0];
+ let variant=state.practiceVariants[kind]||0;
+ let e=exercise(kind+TEMPLATE_COUNT*variant);
+ // Single-template families get a different data set and a harmless code change.
+ if(e.code===previous.code){variant++;e=exercise(kind+TEMPLATE_COUNT*variant)}
+ if(kind===previous.template)e={...e,code:'// Повтор: проследи операции в новом примере.\n'+e.code};
+ state.practiceVariants[kind]=variant+1;state.practiceHistory[kind]=now;state.lastPracticeConcept=family;
+ return {...e,choices:e.options?shuffle(e.options):null};
+}
+function gradePractice(state,e,attempt,value,now=Date.now()){
+ const norm=x=>String(x).trim().replace(/\s+/g,' ');
+ const ok=norm(value)===norm(e.answer);
+ if(ok){record(state,e,true,now);return {ok:true,finished:true,attempt:attempt+1}}
+ const count=attempt+1;
+ if(count>=3){record(state,e,false,now);return {ok:false,finished:true,attempt:count,answer:e.answer}}
+ return {ok:false,finished:false,attempt:count,hint:e.hints[count-1]};
+}
 const TEMPLATE_COUNT=30;
 // Rotate real templates and concepts, not just numeric parameters.
 function nextExercise(state,excluded=[],now=Date.now(),rng=Math.random){
@@ -88,6 +116,6 @@ function nextExercise(state,excluded=[],now=Date.now(),rng=Math.random){
  history[kind]=now;state.practiceVariants[kind]=variant+1;state.lastPracticeConcept=e.concept;
  return {...e,template:kind,choices:e.options?shuffle(e.options,rng):null};
 }
-const api={concepts,pool,nextQuestions,record,markShown,exercise,nextExercise,TEMPLATE_COUNT};
+const api={concepts,pool,nextQuestions,record,markShown,exercise,nextExercise,retryExercise,gradePractice,TEMPLATE_COUNT};
 if(typeof module!=='undefined')module.exports=api;else root.GoForgeDaily=api;
 })(typeof window!=='undefined'?window:globalThis);
