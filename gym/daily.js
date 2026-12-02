@@ -15,7 +15,7 @@ function readMode(mode){
  state.readingHistory ||= {};const hist=state.readingHistory[mode] ||= {};
  const sorted=[...reading].sort((a,b)=>(hist[a.id]??-1)-(hist[b.id]??-1));
  function show(i){const c=sorted[i];hist[c.id]=Date.now();save();
- const content=mode==='must'?'<h3>Что помнить</h3><ul>'+c.points.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':mode==='answers'?'<h3>'+esc(c.question)+'</h3><p>'+esc(c.answer)+'</p>':'<h3>Проблема</h3><p>'+esc(c.problem)+'</p><h3>Диагностика и решение</h3><p>'+esc(c.solution)+'</p>';
+ const content=mode==='must'?'<h3>Что помнить</h3><ul>'+c.points.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':mode==='answers'?'<h3>'+esc(c.question)+'</h3><p>'+esc(c.answer)+'</p><h3>Уточняющие вопросы</h3>'+c.followups.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join('')+'<h3>Типичная ошибка</h3><p>'+esc(c.mistake)+'</p>':'<h3>Проблема</h3><p>'+esc(c.problem)+'</p><h3>Диагностика и решение</h3><p>'+esc(c.solution)+'</p><h3>Чего не делать</h3><p>'+esc(c.mistake)+'</p>';
  render('<section><small>'+labels[mode]+' · '+(i+1)+' / '+sorted.length+'</small><h2>'+esc(c.title)+'</h2>'+content+'<small><a href="'+esc(c.source)+'">Источник для углубления</a></small></section>');
  btn('Следующая карточка',()=>show((i+1)%sorted.length));btn('На главную',home);
  }
