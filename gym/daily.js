@@ -10,16 +10,22 @@ function render(html){host.innerHTML=html+(!storageOK?'<p class="bad">Храни
 function btn(label,fn){const b=document.createElement('button');b.textContent=label;b.className='primary';b.onclick=fn;host.append(b);return b}
 function home(){session=null;render('<section><h2>Повторение знаний</h2><p>Читай тезисы, ответы и production-разборы независимо от тестов.</p><p>'+reading.length+' расширенных карточек · '+M.concepts.length+' тем в банке · '+rows.length+' тестовых записей</p><p>Завершено смешанных тренировок: '+state.sessions+'</p></section>');
 btn('Обязательные знания · 10 минут',()=>readMode('must'));btn('Собеседования · вопросы и ответы',()=>readMode('answers'));btn('Production · проблемы и решения',()=>readMode('prod'));btn('Тесты · отдельная тренировка',()=>start('tests'));btn('Практические задачи · отдельно',standalonePractice);btn('Повторить ошибки',()=>start('mistakes'));btn('Статистика по темам',statistics);btn('Смешанная тренировка (прежний режим)',()=>start('daily'))}
-function readMode(mode){
+function readMode(mode,group='',selected=''){
  const labels={must:'Обязательные знания',answers:'Собеседования',prod:'Production'};
  state.readingHistory ||= {};const hist=state.readingHistory[mode] ||= {};
- const sorted=[...reading].sort((a,b)=>(hist[a.id]??-1)-(hist[b.id]??-1));
+ const sorted=reading.filter(c=>!group||c.group===group).sort((a,b)=>(hist[a.id]??-1)-(hist[b.id]??-1));
  function show(i){const c=sorted[i];hist[c.id]=Date.now();save();
  const content=mode==='must'?'<h3>Что помнить</h3><ul>'+c.points.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':mode==='answers'?'<h3>'+esc(c.question)+'</h3><p>'+esc(c.answer)+'</p><h3>Уточняющие вопросы</h3>'+c.followups.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join('')+'<h3>Типичная ошибка</h3><p>'+esc(c.mistake)+'</p>':'<h3>Проблема</h3><p>'+esc(c.problem)+'</p><h3>Диагностика и решение</h3><p>'+esc(c.solution)+'</p><h3>Чего не делать</h3><p>'+esc(c.mistake)+'</p>';
  render('<section><small>'+labels[mode]+' · '+(i+1)+' / '+sorted.length+'</small><h2>'+esc(c.title)+'</h2>'+content+'<small><a href="'+esc(c.source)+'">Источник для углубления</a></small></section>');
- btn('Следующая карточка',()=>show((i+1)%sorted.length));btn('На главную',home);
+ btn('Следующая карточка',()=>show((i+1)%sorted.length));btn('Выбрать тему',()=>chooseReading(mode,group));btn('На главную',home);
  }
- show(0);
+ show(Math.max(0,sorted.findIndex(c=>c.id===selected)));
+}
+function chooseReading(mode,group=''){
+ render('<section><h2>Выбор темы</h2><label for="reading-group">Раздел</label><select id="reading-group"><option value="">Все разделы</option>'+Object.keys(window.GoForgeReading.groups).map(g=>'<option value="'+esc(g)+'"'+(g===group?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select><label for="reading-topic">Карточка</label><select id="reading-topic"></select></section>');
+ const groupSelect=document.getElementById('reading-group'),topicSelect=document.getElementById('reading-topic');
+ function update(){topicSelect.innerHTML='<option value="">Продолжить по порядку повторения</option>'+reading.filter(c=>!groupSelect.value||c.group===groupSelect.value).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.title)+'</option>').join('')}
+ groupSelect.onchange=update;update();btn('Открыть',()=>readMode(mode,groupSelect.value,topicSelect.value));btn('На главную',home);
 }
 function standalonePractice(){session={mode:'practice',qs:[],index:0,correct:0,shown:[]};practice()}
 function statistics(){render('<section><h2>Знания по темам</h2>'+M.concepts.map(c=>{const s=state.stats[c.id];return '<h3>'+esc(c.title)+'</h3><p>'+(s?s.correct+' / '+s.attempts+' верно · '+s.streak+' подряд · повтор '+new Date(s.due).toLocaleString('ru-RU'):'Ещё не проверено')+'</p>'}).join('')+'</section>');btn('На главную',home)}
