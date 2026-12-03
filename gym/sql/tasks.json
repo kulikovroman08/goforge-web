@@ -575,5 +575,215 @@
     ],
     "negative": "INSERT INTO orders(id,user_id,amount,created_at) VALUES (106,4,90,'2026-01-05');",
     "mode": "write"
+  },
+  {
+    "id": "btree",
+    "title": "B-tree Index",
+    "prompt": "Предскажи, появится ли Index Scan или Bitmap Index Scan при поиске одного значения на большой таблице после создания индекса.",
+    "solution": "CREATE TABLE probe AS SELECT i AS id, i%100 AS tenant FROM generate_series(1,50000) i;\nCREATE INDEX probe_id ON probe(id);\nANALYZE probe;\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT * FROM probe WHERE id=12345;",
+    "hints": [
+      "Селективность влияет на выбор плана.",
+      "Проверь имя индекса в JSON-плане."
+    ],
+    "walkthrough": [
+      "Создаём 50 000 строк.",
+      "ANALYZE обновляет статистику.",
+      "Проверяем использование индекса, не фиксируя время выполнения."
+    ],
+    "mode": "experiment",
+    "expected": [
+      [
+        "Индекс присутствует в плане"
+      ]
+    ]
+  },
+  {
+    "id": "composite",
+    "title": "Composite Index",
+    "prompt": "Создай индекс для запроса по tenant с диапазоном id и предскажи, какой индекс сможет использовать планировщик.",
+    "solution": "CREATE TABLE probe AS SELECT i AS id,i%100 AS tenant FROM generate_series(1,50000) i;\nCREATE INDEX probe_tenant_id ON probe(tenant,id);\nANALYZE probe;\nEXPLAIN (ANALYZE, FORMAT JSON) SELECT * FROM probe WHERE tenant=7 AND id BETWEEN 1000 AND 2000;",
+    "hints": [
+      "Равенство по первому столбцу.",
+      "Диапазон по второму столбцу."
+    ],
+    "walkthrough": [
+      "Индекс упорядочен по tenant, затем id.",
+      "Оба условия ограничивают диапазон ключей.",
+      "Проверяем выбранный индекс, а не абсолютную скорость."
+    ],
+    "mode": "experiment",
+    "expected": [
+      [
+        "Индекс присутствует в плане"
+      ]
+    ]
+  },
+  {
+    "id": "explain",
+    "title": "EXPLAIN ANALYZE",
+    "prompt": "Сравни оценку строк и фактическое число строк для запроса по orders.",
+    "solution": "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT * FROM orders WHERE user_id=1;",
+    "hints": [
+      "Plan Rows — оценка.",
+      "Actual Rows — фактический результат за один loop."
+    ],
+    "walkthrough": [
+      "EXPLAIN без ANALYZE не выполняет запрос.",
+      "ANALYZE выполняет SELECT.",
+      "В исходных данных три заказа пользователя 1."
+    ],
+    "mode": "experiment",
+    "expected": [
+      [
+        "Actual Rows = 3"
+      ]
+    ]
+  },
+  {
+    "id": "mvcc",
+    "title": "MVCC",
+    "prompt": "A меняет баланс, не фиксируя транзакцию. Что прочитает B до и после COMMIT?",
+    "solution": "A: BEGIN; UPDATE accounts SET balance=80 WHERE id=1;\nB: SELECT balance FROM accounts WHERE id=1;\nA: COMMIT;\nB: SELECT balance FROM accounts WHERE id=1;",
+    "hints": [
+      "Обычный SELECT не читает незакоммиченные изменения.",
+      "Каждый запрос B выполняется в новой транзакции."
+    ],
+    "walkthrough": [
+      "A создаёт новую версию строки.",
+      "B видит зафиксированный баланс 100.",
+      "После COMMIT новый запрос видит 80."
+    ],
+    "mode": "experiment",
+    "expected": [
+      [
+        "100 → 80"
+      ]
+    ]
+  },
+  {
+    "id": "read-committed",
+    "title": "Read Committed",
+    "prompt": "B дважды читает баланс в одной транзакции. Между чтениями A фиксирует изменение.",
+    "solution": "B: BEGIN ISOLATION LEVEL READ COMMITTED; SELECT balance FROM accounts WHERE id=1;\nA: UPDATE accounts SET balance=80 WHERE id=1;\nB: SELECT balance FROM accounts WHERE id=1; COMMIT;",
+    "hints": [
+      "Snapshot создаётся для каждого оператора.",
+      "Сравни два чтения в B."
+    ],
+    "walkthrough": [
+      "Первый SELECT видит 100.",
+      "A фиксирует 80.",
+      "Второй SELECT видит 80."
+    ],
+    "mode": "experiment",
+    "expected": [
+      [
+        "100 → 80"
+      ]
+    ]
+  },
+  {
+    "id": "repeatable-read",
+    "title": "Repeatable Read",
+    "prompt": "Повтори предыдущий эксперимент при REPEATABLE READ.",
+    "solution": "B: BEGIN ISOLATION LEVEL REPEATABLE READ; SELECT balance FROM accounts WHERE id=1;\nA: UPDATE accounts SET balance=80 WHERE id=1;\nB: SELECT balance FROM accounts WHERE id=1; COMMIT;",
+    "hints": [
+      "Snapshot сохраняется на уровне транзакции.",
+      "Первый запрос устанавливает snapshot."
+    ],
+    "walkthrough": [
+      "Первый SELECT видит 100.",
+      "A фиксирует новую версию.",
+      "Второй SELECT в B по-прежнему видит 100."
+    ],
+    "mode": "experiment",
+    "expected": [
+      [
+        "100 → 100"
+      ]
+    ]
+  },
+  {
+    "id": "row-lock",
+    "title": "SELECT FOR UPDATE",
+    "prompt": "A удерживает блокировку строки. B пытается изменить ту же строку с lock_timeout. Предскажи SQLSTATE.",
+    "solution": "A: BEGIN; SELECT * FROM accounts WHERE id=1 FOR UPDATE;\nB: SET lock_timeout='300ms'; UPDATE accounts SET balance=80 WHERE id=1;\nA: ROLLBACK;",
+    "hints": [
+      "SELECT FOR UPDATE блокирует конкурентное изменение строки.",
+      "lock_timeout ограничивает ожидание блокировки."
+    ],
+    "walkthrough": [
+      "A захватывает блокировку.",
+      "B не может обновить строку до освобождения.",
+      "B получает SQLSTATE 55P03."
+    ],
+    "mode": "experiment",
+    "expected": [
+      [
+        "55P03"
+      ]
+    ]
+  },
+  {
+    "id": "lost-update",
+    "title": "Lost Update",
+    "prompt": "Два клиента читают 100 и каждый вычисляет 100-10. Сравни запись вычисленного числа с UPDATE balance=balance-10.",
+    "solution": "A: SELECT balance FROM accounts WHERE id=1;\nB: SELECT balance FROM accounts WHERE id=1;\nA: UPDATE accounts SET balance=90 WHERE id=1;\nB: UPDATE accounts SET balance=90 WHERE id=1;\n-- затем сброс до 100 и два UPDATE balance=balance-10",
+    "hints": [
+      "Блокировка записи не исправляет устаревшее вычисление.",
+      "Вычисление внутри UPDATE использует актуальную строку."
+    ],
+    "walkthrough": [
+      "Оба клиента вычисляют 90.",
+      "Две записи 90 теряют одно списание.",
+      "Два относительных UPDATE дают 80."
+    ],
+    "mode": "experiment",
+    "expected": [
+      [
+        "90 / 80"
+      ]
+    ]
+  },
+  {
+    "id": "deadlock",
+    "title": "Deadlock",
+    "prompt": "A блокирует счёт 1, B — счёт 2. Затем каждая транзакция запрашивает строку другой. Какой SQLSTATE ожидается у одной из них?",
+    "solution": "A: BEGIN; UPDATE accounts SET balance=balance WHERE id=1;\nB: BEGIN; UPDATE accounts SET balance=balance WHERE id=2;\nA: UPDATE accounts SET balance=balance WHERE id=2; -- одновременно с B\nB: UPDATE accounts SET balance=balance WHERE id=1;",
+    "hints": [
+      "Возникает цикл ожидания.",
+      "Жертву выбирает PostgreSQL, не приложение."
+    ],
+    "walkthrough": [
+      "Каждая сессия удерживает свою строку.",
+      "Обе ждут другую.",
+      "Одна получает 40P01; одинаковый порядок блокировок снижает риск."
+    ],
+    "mode": "experiment",
+    "expected": [
+      [
+        "40P01"
+      ]
+    ]
+  },
+  {
+    "id": "serializable",
+    "title": "Serializable",
+    "prompt": "Две SERIALIZABLE транзакции читают общий остаток и меняют разные строки. Предскажи, могут ли обе успешно зафиксироваться.",
+    "solution": "A/B: BEGIN ISOLATION LEVEL SERIALIZABLE;\nA/B: SELECT sum(balance) FROM accounts;\nA: UPDATE accounts SET balance=0 WHERE id=1;\nB: UPDATE accounts SET balance=0 WHERE id=2;\nA/B: COMMIT;",
+    "hints": [
+      "Обе транзакции зависят от прочитанных строк другой.",
+      "Проверяй SQLSTATE 40001."
+    ],
+    "walkthrough": [
+      "Общий snapshot создаёт взаимные read/write зависимости.",
+      "PostgreSQL предотвращает несерилизуемый результат.",
+      "При 40001 необходимо повторять всю транзакцию, а не только COMMIT."
+    ],
+    "mode": "experiment",
+    "expected": [
+      [
+        "40001"
+      ]
+    ]
   }
 ]

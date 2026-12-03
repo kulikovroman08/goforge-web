@@ -49,16 +49,25 @@ def check(task, sql):
 def main():
     if sys.argv[1:] == ["--self-test"]:
         for task in TASKS.values():
+            if task.get("mode") == "experiment":
+                continue
             if not check(task, task["solution"]):
                 return 1
             if "negative" in task and check(task, task["negative"]):
                 raise AssertionError("Negative example accepted: " + task["id"])
         assert not check(TASKS["filter"], "SELECT id,name FROM users ORDER BY id;")
-        print("Reference and negative checks passed.")
+        from experiments import experiment
+        for task in TASKS.values():
+            if task.get("mode") == "experiment":
+                experiment(task["id"])
+        print("Reference, negative and experiment checks passed.")
         return 0
     if len(sys.argv) != 3 or sys.argv[1] not in TASKS:
         print("Usage: python3 check.py TASK_ID solution.sql | --self-test")
         print("Tasks:", ", ".join(TASKS))
+        return 2
+    if TASKS[sys.argv[1]].get("mode") == "experiment":
+        print("Use python3 experiments.py " + sys.argv[1])
         return 2
     return 0 if check(TASKS[sys.argv[1]], pathlib.Path(sys.argv[2]).read_text(encoding="utf-8")) else 1
 
