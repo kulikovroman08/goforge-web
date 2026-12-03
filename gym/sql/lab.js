@@ -17,6 +17,7 @@
  $('hint1').textContent=t.hints[0];$('hint2').textContent=t.hints[1];$('solution').textContent=t.mode==='experiment'?t.solution:t.solution.replace(/;?$/,';');
  $('steps').replaceChildren(...t.walkthrough.map(s=>{const li=document.createElement('li');li.textContent=s;return li}));
  }
+ const requested=new URLSearchParams(location.search).get('task');if(tasks.some(t=>t.id===requested))$('task').value=requested;
  $('task').onchange=show;show();
  }catch(e){$('error').textContent=e.message}
 })();

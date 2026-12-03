@@ -6,11 +6,15 @@ M.migrateStats(state);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{storageOK=false}}
 const rows=M.pool(window.GOFORGE_GYM_CATALOG||[],window.GOFORGE_GYM_QUIZ_BANK||{});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const day=()=>new Date().toLocaleDateString('sv-SE');let session=null;const reading=window.GoForgeReading.cards;
+const day=()=>new Date().toLocaleDateString('sv-SE');let session=null;const reading=window.GoForgeReading.cards;let topic='';
+const inTopic=id=>!topic||window.GoForgeReading.groups[topic]?.includes(id);
+const allowed=()=>topic?window.GoForgeReading.groups[topic]:null;
+const category=()=>({'PostgreSQL':'PostgreSQL','Kafka и события':'Kafka','Redis':'Redis'})[topic]||null;
+// A retry case is not a new independent assessment.
 function render(html){host.innerHTML=html+(!storageOK?'<p class="bad">Хранилище недоступно: прогресс может не сохраниться.</p>':'')}
 function btn(label,fn){const b=document.createElement('button');b.textContent=label;b.className='primary';b.onclick=fn;host.append(b);return b}
-function home(){session=null;const review=M.reviewSummary(state),pr=M.reviewSummary(state,Date.now(),'practice');render('<section><h2>Повторение знаний</h2><p>Читай тезисы, ответы и production-разборы независимо от тестов.</p><p>'+reading.length+' расширенных карточек · '+M.concepts.length+' тем в банке · '+rows.length+' тестовых записей</p><p>Завершено смешанных тренировок: '+state.sessions+'</p><p>Теория: слабых '+review.weak+' · пора повторить '+review.due+'</p><p>Практика: слабых '+pr.weak+' · пора повторить '+pr.due+'</p><p>Практика: '+M.TEMPLATE_COUNT+' шаблонов</p></section>');
-btn('Обязательные знания · 10 минут',()=>readMode('must'));btn('Собеседования · вопросы и ответы',()=>readMode('answers'));btn('Production · проблемы и решения',()=>readMode('prod'));btn('Тесты · отдельная тренировка',()=>start('tests'));btn('Практические задачи · отдельно',standalonePractice);btn('Повторить ошибки',()=>start('mistakes'));btn('Повторить теорию по расписанию',()=>start('review'));btn('Повторить практику по расписанию',()=>standalonePractice('review'));btn('Повторить ошибки в коде',()=>standalonePractice('mistakes'));btn('Статистика по темам',statistics);btn('Смешанная тренировка (прежний режим)',()=>start('daily'))}
+function home(){session=null;const review=M.reviewSummary(state,Date.now(),'theory',allowed()),pr=M.reviewSummary(state,Date.now(),'practice',allowed());render('<section><h2>Повторение знаний</h2><p>Читай тезисы, ответы и production-разборы независимо от тестов.</p><p>'+reading.length+' расширенных карточек · '+M.concepts.length+' тем в банке · '+rows.length+' тестовых записей</p><p>Завершено смешанных тренировок: '+state.sessions+'</p><p>Теория: слабых '+review.weak+' · пора повторить '+review.due+'</p><p>Практика: слабых '+pr.weak+' · пора повторить '+pr.due+'</p><p>Практика: '+M.TEMPLATE_COUNT+' Go-шаблонов · '+M.SQL_PRACTICE.length+' SQL-разборов · '+M.BACKEND_CASES.length+' Kafka/Redis кейсов</p><label for="daily-topic">Раздел тренировки</label><select id="daily-topic"><option value="">Все разделы</option>'+Object.keys(window.GoForgeReading.groups).map(g=>'<option value="'+esc(g)+'"'+(topic===g?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select></section>');document.getElementById('daily-topic').onchange=e=>{topic=e.target.value;home()};
+btn('Обязательные знания · 10 минут',()=>readMode('must',topic));btn('Собеседования · вопросы и ответы',()=>readMode('answers',topic));btn('Production · проблемы и решения',()=>readMode('prod',topic));btn('Тесты · отдельная тренировка',()=>start('tests'));btn('Практические задачи · отдельно',()=>standalonePractice());btn('Повторить ошибки',()=>start('mistakes'));btn('Повторить теорию по расписанию',()=>start('review'));btn('Повторить практику по расписанию',()=>standalonePractice('review'));btn('Повторить ошибки в практике',()=>standalonePractice('mistakes'));btn('Статистика по темам',statistics);btn('Смешанная тренировка (прежний режим)',()=>start('daily'))}
 function readMode(mode,group='',selected=''){
  const labels={must:'Обязательные знания',answers:'Собеседования',prod:'Production'};
  state.readingHistory ||= {};const hist=state.readingHistory[mode] ||= {};
@@ -37,9 +41,9 @@ function chooseReading(mode,group=''){
 }
 function standalonePractice(queue='all'){session={mode:'practice',queue,qs:[],index:0,correct:0,shown:[]};practice()}
 function statistics(){
- const now=Date.now(),summary=M.reviewSummary(state,now);
+ const now=Date.now(),summary=M.reviewSummary(state,now,'theory',allowed());
  const labels={new:'Ещё не проверено',weak:'Слабая тема','weak-due':'Слабая тема · пора повторить',due:'Пора повторить',learning:'По расписанию'};
- render('<section><h2>Знания по темам</h2><p>Слабых: '+summary.weak+' · Пора повторить: '+summary.due+' · Не проверено: '+summary.new+'</p>'+M.concepts.map(c=>{
+ render('<section><h2>Знания по темам</h2><p>Слабых: '+summary.weak+' · Пора повторить: '+summary.due+' · Не проверено: '+summary.new+'</p>'+M.concepts.filter(c=>inTopic(c.id)).map(c=>{
   const line=(skill,label)=>{const s=M.skillStats(state,c.id,skill),status=M.reviewStatus(s,now);return '<p>'+label+': '+labels[status]+(s?' · '+s.correct+' / '+s.attempts+' верно · серия: '+s.streak+' · следующее: '+new Date(s.due).toLocaleString('ru-RU'):'')+'</p>'};
   const old=state.stats[c.id]?.legacy;
   return '<h3>'+esc(c.title)+'</h3>'+line('theory','Теория')+(M.practiceConcepts().has(c.id)?line('practice','Практика'):'<p>Практика: шаблон пока отсутствует</p>')+(old?'<p class="muted">Прежняя общая статистика: '+esc(old.correct)+' / '+esc(old.attempts)+' верно (без разделения навыков)</p>':'');
@@ -47,7 +51,8 @@ function statistics(){
 }
 function theory(cs,next){render('<section><h2>Обязательно знать</h2>'+cs.map(c=>'<h3>'+esc(c.title)+'</h3><p>'+esc(c.rule)+'</p><small><a href="'+esc(c.source)+'">Источник</a>'+(c.task?' · <a href="./?task='+encodeURIComponent(c.task)+'&tab=learn">Полный урок</a>':'')+'</small>').join('')+'</section>');btn('Продолжить',next);btn('На главную',home)}
 function start(mode){
- const candidates=mode==='interview'?rows.filter(q=>q.interview):mode==='mistakes'?rows.filter(q=>['weak','weak-due'].includes(M.reviewStatus(M.skillStats(state,q.concept,'theory')))):mode==='review'?rows.filter(q=>['weak-due','due'].includes(M.reviewStatus(M.skillStats(state,q.concept,'theory')))):rows;
+ const available=rows.filter(q=>inTopic(q.concept));
+ const candidates=mode==='interview'?available.filter(q=>q.interview):mode==='mistakes'?available.filter(q=>['weak','weak-due'].includes(M.reviewStatus(M.skillStats(state,q.concept,'theory')))):mode==='review'?available.filter(q=>['weak-due','due'].includes(M.reviewStatus(M.skillStats(state,q.concept,'theory')))):available;
  if(!candidates.length){render('<section>'+(mode==='review'?'Пока нет тем, срок повторения которых наступил.':'Пока нет слабых тем для повторения.')+'</section>');btn('На главную',home);return}
  const qs=M.nextQuestions(candidates,state,['daily','tests'].includes(mode)?7:5);
  session={mode,qs,index:0,correct:0,shown:[]};
@@ -59,8 +64,21 @@ function question(){
  const area=document.getElementById('choices');
  for(const choice of q.choices){const b=document.createElement('button');b.textContent=choice.label;b.onclick=()=>{for(const x of area.querySelectorAll('button'))x.disabled=true;const ok=choice.correct;s.correct+=Number(ok);M.record(state,q,ok);save();document.getElementById('feedback').innerHTML='<p class="'+(ok?'good':'bad')+'">'+(ok?'Верно':'Неверно. Ответ: '+esc(q.options[q.correct]))+'</p><p>'+esc(q.explanation)+'</p>';btn('Следующий вопрос',()=>{s.index++;question()})};area.append(b)}
 }
+function backendPractice(e){
+ if(!e){render('<section>Нет SQL-задач для выбранного повторения.</section>');btn('На главную',home);return}
+ save();let revealed=false,assisted=false,done=false;
+ render('<section><small>'+esc(e.category||'PostgreSQL')+' · '+esc(e.title)+'</small><h2>Реши задачу и объясни результат</h2><p>'+esc(e.prompt)+'</p>'+(e.code?'<pre>'+esc(e.code)+'</pre>':'')+(e.verify?'<p>Контрольный запрос:</p><pre>'+esc(e.verify)+'</pre>':'')+'<label for="sql-answer">Твой прогноз</label><textarea id="sql-answer" rows="3" spellcheck="false"></textarea><div id="sql-feedback" aria-live="polite"></div>'+(e.sqlId?'<p><a href="./sql/?task='+encodeURIComponent(e.sqlId)+'">Углублённая практика в PostgreSQL через Docker</a></p>':'')+'</section>');
+ const feedback=document.getElementById('sql-feedback');
+ const hint=btn('Подсказка',()=>{assisted=true;feedback.textContent=e.hints.join(' ');hint.disabled=true});
+ const reveal=btn('Показать результат и разбор',()=>{if(revealed)return;if(!document.getElementById('sql-answer').value.trim())assisted=true;revealed=true;hint.disabled=true;reveal.disabled=true;document.getElementById('sql-answer').disabled=true;
+ feedback.innerHTML='<h3>Ожидаемый результат</h3><pre>'+esc(e.answer)+'</pre><ol>'+e.walkthrough.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><p>Самопроверка: сравни свой прогноз с результатом. Это самооценка, автоматического выполнения нет.</p>';
+ const mark=ok=>{if(done)return;done=true;M.record(state,e,ok,Date.now(),assisted);save();session.practice=ok;finish()};
+ btn('Мой прогноз верный',()=>mark(true));btn('Ошибся или не знал',()=>mark(false));
+ });
+ btn('На главную',home)
+}
 function practice(retry=null){
- const e=retry||M.nextExercise(state,session.qs.map(q=>q.concept),Date.now(),Math.random,session.queue||'all');if(!e){render('<section>Нет практических задач для выбранного повторения.</section>');btn('На главную',home);return}state.recentConcepts=[...new Set([e.concept,...(state.recentConcepts||[])])].slice(0,8);save();
+ const e=retry||M.nextDailyExercise(state,session.qs.map(q=>q.concept),Date.now(),Math.random,session.queue||'all',allowed(),category());if(e?.backend){backendPractice(e);return}if(!e){render('<section>Нет практических задач для выбранного повторения.</section>');btn('На главную',home);return}state.recentConcepts=[...new Set([e.concept,...(state.recentConcepts||[])])].slice(0,8);save();
  const imports=['fmt',...(e.imports||[])].join(', ');
  render('<section><h2>Быстрая задача · '+(e.options?'найди исправление':'предскажи вывод')+'</h2><p>Фрагмент внутри main; импорты: '+esc(imports)+'.</p><p id="attempt">Попытка 1 из 3</p><pre>'+esc(e.code)+'</pre><details><summary>Как читать код</summary><ol><li>Отметь исходные значения и владельцев данных.</li><li>Проследи операции в порядке выполнения, отдельно отложенные вызовы и синхронизацию.</li><li>Запиши вывод или проверь предложенное исправление.</li></ol></details>'+(e.prompt?'<p>'+esc(e.prompt)+'</p><div id="practice-choices"></div>':'<label for="answer">Твой ответ</label><textarea id="answer" autocomplete="off" spellcheck="false" placeholder="Вывод программы" rows="3"></textarea>')+'<div id="result" aria-live="polite"></div></section>');
  let attempts=0,finished=false,controls=[];
