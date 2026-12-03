@@ -85,3 +85,12 @@ const normQuestion=q=>q.question.normalize('NFKC').trim().toLowerCase().replace(
 assert.equal(new Set(rows.map(q=>q.concept+'|'+normQuestion(q)+'|'+q.options[q.correct].trim().toLowerCase())).size,rows.length);
 const same=[{...rows[0],id:'duplicate-a',concept:'slice'},{...rows[0],id:'duplicate-b',concept:'map'}];
 assert.equal(M.nextQuestions(same,{stats:{}},2,now,()=>0.3).length,1);
+
+// SQL practice uses existing concept IDs and independent practice statistics.
+assert.equal(M.SQL_PRACTICE.length,30);
+for(const t of M.SQL_PRACTICE){assert(M.concepts.some(c=>c.id===t.concept));assert(t.answer&&t.hints.length===2&&t.walkthrough.length>=3)}
+const sqlState={stats:{},seen:{}},sqlSeen=new Set();
+for(let i=0;i<30;i++){const e=M.nextSqlExercise(sqlState,'all',now+i,()=>0.3);assert(!sqlSeen.has(e.sqlId));sqlSeen.add(e.sqlId)}
+const sqle=M.sqlExercise('mvcc');M.record(sqlState,sqle,false,now);assert(M.skillStats(sqlState,'mvcc','practice').weak);assert.equal(M.skillStats(sqlState,'mvcc','theory'),undefined);
+assert.equal(M.nextSqlExercise(sqlState,'review',now+10800000,()=>0.3).concept,'mvcc');
+assert.equal(M.nextExercise({},[],now,()=>0.3,'all',[]),null);
