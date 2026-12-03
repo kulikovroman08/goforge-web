@@ -12,8 +12,8 @@ for(let n=0;n<(M.TEMPLATE_COUNT*83);n++){const e=M.exercise(n);assert(e.code&&e.
 assert.equal(new Set(Array.from({length:(M.TEMPLATE_COUNT*83)},(_,n)=>M.exercise(n).code)).size,(M.TEMPLATE_COUNT*83));
 assert(M.concepts.length>=75);
 assert(rows.filter(q=>q.interview).length>=400);
-assert.equal(M.TEMPLATE_COUNT,80);
-assert(new Set(Array.from({length:M.TEMPLATE_COUNT},(_,n)=>M.exercise(n).concept)).size>=29);
+assert.equal(M.TEMPLATE_COUNT,100);
+assert(new Set(Array.from({length:M.TEMPLATE_COUNT},(_,n)=>M.exercise(n).concept)).size>=40);
 for(const c of M.concepts)assert(rows.filter(q=>q.concept===c.id&&q.interview).length>=2);
 const repeatState={seen:{},stats:{},recentConcepts:[]};
 const group=rows.filter(q=>q.concept==='slice');
