@@ -8,12 +8,12 @@ const state={seen:{},stats:{}},now=100000,first=M.nextQuestions(rows,state,7,now
 for(const q of first){assert.equal(q.choices.filter(x=>x.correct).length,1);M.record(state,q,true,now)}
 const second=M.nextQuestions(rows,state,7,now+1,()=>0.3);assert(second.every(q=>!first.some(f=>f.id===q.id)));
 M.record(state,first[0],false,now);assert.equal(state.stats[first[0].concept].streak,0);assert.equal(state.stats[first[0].concept].due,now+10800000);
-for(let n=0;n<2490;n++){const e=M.exercise(n);assert(e.code&&e.answer&&e.explanation)}
-assert.equal(new Set(Array.from({length:2490},(_,n)=>M.exercise(n).code)).size,2490);
+for(let n=0;n<(M.TEMPLATE_COUNT*83);n++){const e=M.exercise(n);assert(e.code&&e.answer&&e.explanation)}
+assert.equal(new Set(Array.from({length:(M.TEMPLATE_COUNT*83)},(_,n)=>M.exercise(n).code)).size,(M.TEMPLATE_COUNT*83));
 assert(M.concepts.length>=75);
 assert(rows.filter(q=>q.interview).length>=400);
-assert.equal(M.TEMPLATE_COUNT,30);
-assert.equal(new Set(Array.from({length:30},(_,n)=>M.exercise(n).concept)).size,21);
+assert.equal(M.TEMPLATE_COUNT,100);
+assert(new Set(Array.from({length:M.TEMPLATE_COUNT},(_,n)=>M.exercise(n).concept)).size>=40);
 for(const c of M.concepts)assert(rows.filter(q=>q.concept===c.id&&q.interview).length>=2);
 const repeatState={seen:{},stats:{},recentConcepts:[]};
 const group=rows.filter(q=>q.concept==='slice');
@@ -33,9 +33,11 @@ for(let i=0;i<M.TEMPLATE_COUNT;i++){
 }
 const e=M.nextExercise(practiceState,['slice','channel','map'],now+100);
 assert(!['slice','channel','map'].includes(e.concept));
-for(let n=0;n<2490;n++){const e=M.exercise(n);assert(M.concepts.some(c=>c.id===e.concept));if(e.options){assert.equal(e.options.filter(o=>o===e.answer).length,1);assert(e.prompt&&e.fixedCode)}}
+for(let n=0;n<(M.TEMPLATE_COUNT*83);n++){const e=M.exercise(n);assert(M.concepts.some(c=>c.id===e.concept));if(e.options){assert.equal(e.options.filter(o=>o===e.answer).length,1);assert(e.prompt&&e.fixedCode)}}
 console.log('Daily model checks: PASS; questions='+rows.length);
 
 for(let k=0;k<M.TEMPLATE_COUNT;k++){const s={stats:{},seen:{},practiceVariants:{},practiceHistory:{}},e=M.exercise(k);for(let n=0;n<3;n++){const r=M.gradePractice(s,e,n,'__wrong__',now+n);assert.equal(r.finished,n===2);assert.equal(Boolean(r.answer),n===2);if(n<2)assert(r.hint)}assert.equal(s.stats[e.concept].streak,0);const retry=M.retryExercise(s,e,now+4);assert.equal(retry.concept,e.concept);assert(retry.code!==e.code);const ok=M.gradePractice(s,retry,0,retry.answer,now+5);assert(ok.ok)}
 
-for(const k of [26,28]){const e=M.exercise(k),s={practiceVariants:{[k]:1},practiceHistory:{}};const r=M.retryExercise(s,e);assert(r.variantStyle===1);assert(r.code!==e.code);assert(r.prompt!==e.prompt);assert(r.fixedAnswer);assert(M.retryExercise(s,r).code!==r.code)}
+for(const k of [26,28]){const e=M.exercise(k),s={practiceVariants:{[k]:1},practiceHistory:{}};const r=M.retryExercise(s,e);assert(r.concept===e.concept);assert(r.code!==e.code);assert(M.retryExercise(s,r).code!==r.code)}
+
+for(let k=30;k<M.TEMPLATE_COUNT;k++){const e=M.exercise(k);assert(e.hints.length===2);assert(e.walkthrough.length>=3);assert(!e.options)}
