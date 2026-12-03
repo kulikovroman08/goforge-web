@@ -95,11 +95,15 @@ const sqle=M.sqlExercise('mvcc');M.record(sqlState,sqle,false,now);assert(M.skil
 assert.equal(M.nextSqlExercise(sqlState,'review',now+10800000,()=>0.3).concept,'mvcc');
 assert.equal(M.nextExercise({},[],now,()=>0.3,'all',[]),null);
 
-assert.equal(M.BACKEND_CASES.length,16);
+assert.equal(M.BACKEND_CASES.length,38);
 for(const t of M.BACKEND_CASES){assert(M.concepts.some(c=>c.id===t.concept));assert(t.answer&&t.hints.length===2&&t.walkthrough.length>=3)}
 const mixed={stats:{},seen:{}},seenPractice=new Set();
-for(let i=0;i<146;i++){const e=M.nextDailyExercise(mixed,[],now+i,()=>0.3);const key=e.sqlId?'sql:'+e.sqlId:e.caseId?'case:'+e.caseId:'go:'+e.template;assert(!seenPractice.has(key),key);seenPractice.add(key)}
+for(let i=0;i<168;i++){const e=M.nextDailyExercise(mixed,[],now+i,()=>0.3);const key=e.sqlId?'sql:'+e.sqlId:e.caseId?'case:'+e.caseId:'go:'+e.template;assert(!seenPractice.has(key),key);seenPractice.add(key)}
 const weakBackend={stats:{},seen:{}};M.record(weakBackend,M.backendExercise('redis-lock'),false,now);
 assert.equal(M.nextDailyExercise(weakBackend,[],now+10800000,()=>0.3,'review').concept,'stampede');
 assert.equal(M.nextDailyExercise(weakBackend,[],now+10800000,()=>0.3,'review',null,'Kafka'),null);
 assert.equal(M.nextDailyExercise({},[],now,()=>0.3,'all',null,'PostgreSQL').backend,true);
+
+const R=require('./daily-reading.js');assert.equal(R.groups["System Design"].length,10);for(const id of R.groups["System Design"]){assert(M.concepts.some(c=>c.id===id));assert(R.cards.some(c=>c.id===id&&c.followups.length===2));assert(rows.filter(q=>q.concept===id).length>=2)}
+assert.equal(M.BACKEND_CASES.filter(c=>c.category==='Production').length,12);
+assert.equal(M.nextDailyExercise({},[],now,()=>0.3,'all',null,'System Design').category,'System Design');
