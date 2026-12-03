@@ -41,3 +41,30 @@ for(let k=0;k<M.TEMPLATE_COUNT;k++){const s={stats:{},seen:{},practiceVariants:{
 for(const k of [26,28]){const e=M.exercise(k),s={practiceVariants:{[k]:1},practiceHistory:{}};const r=M.retryExercise(s,e);assert(r.concept===e.concept);assert(r.code!==e.code);assert(M.retryExercise(s,r).code!==r.code)}
 
 for(let k=30;k<M.TEMPLATE_COUNT;k++){const e=M.exercise(k);assert(e.hints.length===2);assert(e.walkthrough.length>=3);assert(!e.options)}
+
+const H=3600000,clock=1000000,rs={seen:{},stats:{}},p0=M.exercise(0);
+const miss=M.gradePractice(rs,p0,0,'wrong',clock);
+assert(!miss.finished);assert.equal(rs.stats.slice.weak,true);assert.equal(rs.stats.slice.attempts,0);
+const assisted=M.gradePractice(rs,p0,1,p0.answer,clock+1);
+assert(assisted.ok&&assisted.assisted);assert.equal(rs.stats.slice.streak,0);assert.equal(rs.stats.slice.due,clock+3*H);
+const later=rs.stats.slice.due;
+M.gradePractice(rs,p0,0,p0.answer,clock+2);
+assert.equal(rs.stats.slice.streak,0);assert.equal(rs.stats.slice.due,later);
+const p1=M.retryExercise(rs,p0,clock+3);
+assert(p1.assistedRetry);
+M.gradePractice(rs,p1,0,p1.answer,clock+4,p1.assistedRetry);
+assert.equal(rs.stats.slice.streak,0);assert.equal(rs.stats.slice.due,later);
+rs.recentConcepts=['slice'];
+assert.equal(M.nextQuestions(rows,rs,1,later,()=>0.3)[0].concept,'slice');
+assert.equal(M.nextExercise(rs,['slice'],later,()=>0.3).concept,'slice');
+M.gradePractice(rs,p0,0,p0.answer,later);
+assert.equal(rs.stats.slice.streak,1);assert(rs.stats.slice.weak);assert.equal(rs.stats.slice.due,later+24*H);
+M.gradePractice(rs,p0,0,p0.answer,later+1);
+assert.equal(rs.stats.slice.streak,1);
+M.gradePractice(rs,p0,0,p0.answer,later+24*H);
+assert.equal(rs.stats.slice.streak,2);assert.equal(rs.stats.slice.weak,false);assert.equal(rs.stats.slice.due,later+96*H);
+const legacy={seen:{},stats:{map:{streak:0,attempts:2,correct:0,due:clock}}};
+assert.equal(M.reviewStatus(legacy.stats.map,clock),'weak-due');assert.equal(M.reviewSummary(legacy,clock).weak,1);
+M.record(legacy,{id:'practice:3',concept:'map'},true,clock);
+assert(legacy.stats.map.weak&&legacy.stats.map.streak===1);
+console.log('Daily spaced review: PASS');

@@ -17,24 +17,69 @@ function nextQuestions(rows,state,count=7,now=Date.now(),rng=Math.random,exclude
  const seen=state.seen||{},stats=state.stats||{},recent=new Set(state.recentConcepts||[]);
  const blocked=new Set(excluded),used=new Set(),result=[];
  const candidates=shuffle(rows.filter(q=>!blocked.has(q.concept)),rng);
- const priority=q=>{const s=stats[q.concept];return !s?1:s.due<=now?(s.streak===0?0:1):2};
+ const priority=q=>reviewPriority(stats[q.concept],now);
  // Choose different concepts before considering a previously used concept.
  // Within each concept the oldest/unseen wording wins, including across modes.
  while(result.length<count){
   const available=candidates.filter(q=>!used.has(q.concept));
   if(!available.length)break;
-  available.sort((a,b)=>Number(recent.has(a.concept))-Number(recent.has(b.concept))
-   ||priority(a)-priority(b)||(seen[a.id]??-1)-(seen[b.id]??-1));
+  available.sort((a,b)=>priority(a)-priority(b)
+   ||Number(recent.has(a.concept))-Number(recent.has(b.concept))||(seen[a.id]??-1)-(seen[b.id]??-1));
   const q=available[0];result.push(q);used.add(q.concept);
  }
  return result.map(q=>({...q,choices:shuffle(q.options.map((label,i)=>({label,correct:i===q.correct})),rng)}));
 }
-function record(state,q,ok,now=Date.now()){
+const HOUR=3600000;
+const REVIEW_HOURS=[24,72,168,336,720];
+function reviewStatus(s,now=Date.now()){
+ if(!s)return 'new';
+ if(s.weak||s.streak===0)return s.due<=now?'weak-due':'weak';
+ return s.due<=now?'due':'learning';
+}
+function reviewPriority(s,now){
+ const status=reviewStatus(s,now);
+ return {'weak-due':0,due:1,new:2,weak:3,learning:4}[status];
+}
+function reviewSummary(state,now=Date.now()){
+ const stats=state.stats||{};
+ const result={weak:0,due:0,learning:0,new:0};
+ for(const c of concepts){
+  const status=reviewStatus(stats[c.id],now);
+  if(status==='weak'||status==='weak-due')result.weak++;
+  if(status==='weak-due'||status==='due')result.due++;
+  if(status==='learning')result.learning++;
+  if(status==='new')result.new++;
+ }
+ return result;
+}
+// Keep existing statistics and localStorage format. One encounter counts as one answer;
+// a mistake is recorded immediately, even if a learner abandons the exercise.
+function markPracticeMiss(state,e,now=Date.now()){
+ state.stats ||= {};
+ const prev=state.stats[e.concept]||{streak:0,attempts:0,correct:0};
+ const due=prev.weak&&prev.due<=now?prev.due:now+3*HOUR;
+ state.stats[e.concept]={...prev,streak:0,weak:true,due,lastMistake:now};
+}
+function record(state,q,ok,now=Date.now(),assisted=false){
+ state.stats ||= {};
  if(!q.id.startsWith('practice:'))markShown(state,q,now);
  const prev=state.stats[q.concept]||{streak:0,attempts:0,correct:0};
- const streak=ok?prev.streak+1:0;
- const hours=ok?[24,72,168,336,720][Math.min(streak-1,4)]:3;
- state.stats[q.concept]={streak,attempts:prev.attempts+1,correct:prev.correct+Number(ok),due:now+hours*3600000};
+ const weak=Boolean(prev.weak||prev.streak===0&&prev.attempts>0);
+ const scheduled=Number.isFinite(prev.due);
+ const eligible=ok&&!assisted&&(!scheduled||now>=prev.due);
+ let streak=prev.streak||0,due=prev.due,nextWeak=weak;
+ if(!ok||assisted){
+  streak=0;nextWeak=true;
+  due=ok&&assisted&&scheduled?Math.min(prev.due,now+3*HOUR):now+3*HOUR;
+ }else if(eligible){
+  streak++;nextWeak=weak&&streak<2;
+  due=now+REVIEW_HOURS[Math.min(streak-1,4)]*HOUR;
+ }
+ if(!Number.isFinite(due))due=now+3*HOUR;
+ state.stats[q.concept]={...prev,streak,weak:nextWeak,attempts:prev.attempts+1,correct:prev.correct+Number(ok),due,
+  ...(eligible?{lastIndependentReview:now}:{}),
+  ...(!ok||assisted?{lastMistake:prev.lastMistake??now}:{}),
+  ...(assisted?{assisted:(prev.assisted||0)+1}:{})};
 }
 function rawExercise(n){
  const kind=n%30,x=10+Math.floor(n/30)%83,y=x+1,z=x+2,w=x+3;
@@ -128,13 +173,14 @@ function retryExercise(state,previous,now=Date.now()){
    }
  }
  state.practiceVariants[kind]=variant+1;state.practiceHistory[kind]=now;state.lastPracticeConcept=family;
- return {...e,choices:e.options?shuffle(e.options):null};
+ return {...e,assistedRetry:true,choices:e.options?shuffle(e.options):null};
 }
-function gradePractice(state,e,attempt,value,now=Date.now()){
+function gradePractice(state,e,attempt,value,now=Date.now(),assisted=false){
  const norm=x=>String(x).trim().replace(/\s+/g,' ');
  const ok=norm(value)===norm(e.answer);
- if(ok){record(state,e,true,now);return {ok:true,finished:true,attempt:attempt+1}}
+ if(ok){record(state,e,true,now,assisted||attempt>0);return {ok:true,finished:true,attempt:attempt+1,assisted:assisted||attempt>0}}
  const count=attempt+1;
+ markPracticeMiss(state,e,now);
  if(count>=3){record(state,e,false,now);return {ok:false,finished:true,attempt:count,answer:e.answer}}
  return {ok:false,finished:false,attempt:count,hint:e.hints[count-1]};
 }
@@ -145,16 +191,17 @@ function nextExercise(state,excluded=[],now=Date.now(),rng=Math.random){
  state.practiceVariants ||= {};
  const history=state.practiceHistory;
  let candidates=Array.from({length:TEMPLATE_COUNT},(_,kind)=>({kind,concept:exercise(kind).concept}));
- const outside=candidates.filter(x=>!excluded.includes(x.concept));
- if(outside.length)candidates=outside;
+ const due=candidates.filter(x=>reviewPriority((state.stats||{})[x.concept],now)===0);
+ if(due.length)candidates=due;
+ else {const outside=candidates.filter(x=>!excluded.includes(x.concept));if(outside.length)candidates=outside;}
  const last=state.lastPracticeConcept;
- candidates=shuffle(candidates,rng).sort((a,b)=>Number(a.concept===last)-Number(b.concept===last)
-  ||(history[a.kind]??-1)-(history[b.kind]??-1));
+ candidates=shuffle(candidates,rng).sort((a,b)=>reviewPriority((state.stats||{})[a.concept],now)-reviewPriority((state.stats||{})[b.concept],now)
+  ||(history[a.kind]??-1)-(history[b.kind]??-1)||Number(a.concept===last)-Number(b.concept===last));
  const kind=candidates[0].kind,variant=state.practiceVariants[kind]||0;
  const e=exercise(kind+TEMPLATE_COUNT*variant);
  history[kind]=now;state.practiceVariants[kind]=variant+1;state.lastPracticeConcept=e.concept;
  return {...e,template:kind,choices:e.options?shuffle(e.options,rng):null};
 }
-const api={concepts,pool,nextQuestions,record,markShown,exercise,nextExercise,retryExercise,gradePractice,alternateExercise,TEMPLATE_COUNT};
+const api={concepts,pool,nextQuestions,record,markShown,exercise,nextExercise,retryExercise,gradePractice,alternateExercise,reviewStatus,reviewSummary,TEMPLATE_COUNT};
 if(typeof module!=='undefined')module.exports=api;else root.GoForgeDaily=api;
 })(typeof window!=='undefined'?window:globalThis);
