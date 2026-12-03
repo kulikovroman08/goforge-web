@@ -1,6 +1,6 @@
 # GoForge SQL Lab — PostgreSQL 16
 
-20 упражнений: 10 на чтение, 10 на изменение данных и транзакции. Сайт — условия и подсказки; выполнение и проверка — в настоящей PostgreSQL.
+30 заданий: 20 SQL-упражнений и 10 лабораторных экспериментов. Сайт — условия и подсказки; выполнение и проверка — в настоящей PostgreSQL.
 
 ```sh
 cd gym/sql
@@ -18,3 +18,9 @@ Docker Compose и Python 3 без сторонних зависимостей. �
 Источники: https://www.postgresql.org/docs/16/tutorial.html и https://www.postgresql.org/docs/16/sql-select.html.
 
 Источники для записи: https://www.postgresql.org/docs/16/sql-insert.html, https://www.postgresql.org/docs/16/tutorial-transactions.html, https://www.postgresql.org/docs/16/sql-savepoint.html.
+
+## Индексы и конкурентность
+
+`python3 experiments.py mvcc` запускает эксперимент в отдельной временной БД. Для всех экспериментов: `python3 check.py --self-test`. Индексы проверяются на выбранном плане, не на фиксированной задержке. В конкурентных сценариях используются независимые соединения. Это проверяемые демонстрации: прогноз пользователя не оценивается автоматически.
+
+Источники: https://www.postgresql.org/docs/16/transaction-iso.html, https://www.postgresql.org/docs/16/explicit-locking.html, https://www.postgresql.org/docs/16/using-explain.html, https://www.postgresql.org/docs/16/indexes-multicolumn.html.
