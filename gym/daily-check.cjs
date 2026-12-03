@@ -40,7 +40,7 @@ for(let k=0;k<M.TEMPLATE_COUNT;k++){const s={stats:{},seen:{},practiceVariants:{
 
 for(const k of [26,28]){const e=M.exercise(k),s={practiceVariants:{[k]:1},practiceHistory:{}};const r=M.retryExercise(s,e);assert(r.concept===e.concept);assert(r.code!==e.code);assert(M.retryExercise(s,r).code!==r.code)}
 
-for(let k=30;k<M.TEMPLATE_COUNT;k++){const e=M.exercise(k);assert(e.hints.length===2);assert(e.walkthrough.length>=3);assert(!e.options)}
+for(let k=0;k<M.TEMPLATE_COUNT;k++){const e=M.exercise(k);assert(e.hints.length===2);assert(e.walkthrough.length>=3);if(k>=30)assert(!e.options)}
 
 const H=3600000,clock=1000000,rs={seen:{},stats:{}},p0=M.exercise(0);
 const miss=M.gradePractice(rs,p0,0,'wrong',clock);
@@ -79,3 +79,9 @@ assert.equal(legacy.stats.map.legacy.attempts,2);
 assert.equal(legacy.stats.map.theory.streak,0);
 assert.equal(M.skillStats(JSON.parse(JSON.stringify(legacy)),'map','practice').streak,1);
 console.log('Daily spaced review: PASS');
+
+// Equivalent prompts in one concept are deduplicated without dropping cross-topic coverage.
+const normQuestion=q=>q.question.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
+assert.equal(new Set(rows.map(q=>q.concept+'|'+normQuestion(q)+'|'+q.options[q.correct].trim().toLowerCase())).size,rows.length);
+const same=[{...rows[0],id:'duplicate-a',concept:'slice'},{...rows[0],id:'duplicate-b',concept:'map'}];
+assert.equal(M.nextQuestions(same,{stats:{}},2,now,()=>0.3).length,1);
