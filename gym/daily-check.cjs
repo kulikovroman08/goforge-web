@@ -11,7 +11,7 @@ M.record(state,first[0],false,now);assert.equal(state.stats[first[0].concept].th
 for(let n=0;n<(M.TEMPLATE_COUNT*83);n++){const e=M.exercise(n);assert(e.code&&e.answer&&e.explanation)}
 assert.equal(new Set(Array.from({length:(M.TEMPLATE_COUNT*83)},(_,n)=>M.exercise(n).code)).size,(M.TEMPLATE_COUNT*83));
 assert(M.concepts.length>=75);
-assert(rows.filter(q=>q.interview).length>=400);
+assert(rows.filter(q=>q.interview).length>=156);
 assert.equal(M.TEMPLATE_COUNT,100);
 assert(new Set(Array.from({length:M.TEMPLATE_COUNT},(_,n)=>M.exercise(n).concept)).size>=40);
 for(const c of M.concepts)assert(rows.filter(q=>q.concept===c.id&&q.interview).length>=2);
@@ -107,3 +107,10 @@ assert.equal(M.nextDailyExercise({},[],now,()=>0.3,'all',null,'PostgreSQL').back
 const R=require('./daily-reading.js');assert.equal(R.groups["System Design"].length,10);for(const id of R.groups["System Design"]){assert(M.concepts.some(c=>c.id===id));assert(R.cards.some(c=>c.id===id&&c.followups.length===2));assert(rows.filter(q=>q.concept===id).length>=2)}
 assert.equal(M.BACKEND_CASES.filter(c=>c.category==='Production').length,12);
 assert.equal(M.nextDailyExercise({},[],now,()=>0.3,'all',null,'System Design').category,'System Design');
+
+// Daily must never import contextless Guided Coding fragments or newly added, unreviewed questions.
+assert(rows.every(q=>!q.question.includes('___')));
+assert(!rows.some(q=>q.question==='return ___'));
+const poisoned=[{id:'dedupe',quiz:[['Unreviewed fragment?',['a','b'],0,'x']]}];assert(!M.pool(poisoned,{}).some(q=>q.question==='Unreviewed fragment?'));
+assert(rows.some(q=>q.question.includes('limit := 20')&&q.options[q.correct]==='20'));
+const oral=M.interviewPool(R.cards);assert(oral.length>=264);assert(oral.every(q=>q.answer&&q.question&&!q.question.includes('___')));const oralState={};const oralA=M.nextInterview(oral,oralState,5,now,()=>0.3);for(const q of oralA)M.recordInterview(oralState,q,true,now);const oralB=M.nextInterview(oral,oralState,5,now+1,()=>0.3);assert(oralB.every(q=>!oralA.some(a=>a.id===q.id)));assert.equal(M.skillStats(oralState,oralA[0].concept,'theory'),undefined);

@@ -12,9 +12,30 @@ const allowed=()=>topic?window.GoForgeReading.groups[topic]:null;
 const category=()=>({'PostgreSQL':'PostgreSQL','Kafka и события':'Kafka','Redis':'Redis','System Design':'System Design'})[topic]||null;
 // A retry case is not a new independent assessment.
 function render(html){host.innerHTML=html+(!storageOK?'<p class="bad">Хранилище недоступно: прогресс может не сохраниться.</p>':'')}
-function btn(label,fn){const b=document.createElement('button');b.textContent=label;b.className='primary';b.onclick=fn;host.append(b);return b}
+function btn(label,fn,parent=host){const b=document.createElement('button');b.textContent=label;b.className='primary';b.onclick=fn;parent.append(b);return b}
+function menuGroup(title,items){const section=document.createElement('section'),h=document.createElement('h3');h.textContent=title;section.append(h);for(const [label,desc,fn] of items){btn(label,fn,section);const p=document.createElement('small');p.className='menu-desc';p.textContent=desc;section.append(p)}host.append(section)}
 function home(){session=null;const review=M.reviewSummary(state,Date.now(),'theory',allowed()),pr=M.reviewSummary(state,Date.now(),'practice',allowed());render('<section><h2>Повторение знаний</h2><p>Читай тезисы, ответы и production-разборы независимо от тестов.</p><p>'+reading.length+' расширенных карточек · '+M.concepts.length+' тем в банке · '+rows.length+' тестовых записей</p><p>Завершено смешанных тренировок: '+state.sessions+'</p><p>Теория: слабых '+review.weak+' · пора повторить '+review.due+'</p><p>Практика: слабых '+pr.weak+' · пора повторить '+pr.due+'</p><p>Практика: '+M.TEMPLATE_COUNT+' Go-шаблонов · '+M.SQL_PRACTICE.length+' SQL-разборов · '+M.BACKEND_CASES.length+' backend-сценариев</p><label for="daily-topic">Раздел тренировки</label><select id="daily-topic"><option value="">Все разделы</option>'+Object.keys(window.GoForgeReading.groups).map(g=>'<option value="'+esc(g)+'"'+(topic===g?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select></section>');document.getElementById('daily-topic').onchange=e=>{topic=e.target.value;home()};
-btn('Обязательные знания · 10 минут',()=>readMode('must',topic));btn('Собеседования · вопросы и ответы',()=>readMode('answers',topic));btn('Production · проблемы и решения',()=>readMode('prod',topic));btn('Production · расследование',()=>caseTraining('Production'));btn('Тренировочное собеседование · 5 вопросов',mockInterview);btn('Тесты · отдельная тренировка',()=>start('tests'));btn('Практические задачи · отдельно',()=>standalonePractice());btn('Повторить ошибки',()=>start('mistakes'));btn('Повторить теорию по расписанию',()=>start('review'));btn('Повторить практику по расписанию',()=>standalonePractice('review'));btn('Повторить ошибки в практике',()=>standalonePractice('mistakes'));btn('Статистика по темам',statistics);btn('Смешанная тренировка (прежний режим)',()=>start('daily'))}
+menuGroup('Быстрый старт',[
+ ['Смешанная тренировка · 10 минут','Теория, тесты и одна практическая задача.',()=>start('daily')]
+ ]);
+ menuGroup('Изучать',[
+ ['Теория','Основные понятия и примеры.',()=>readMode('must',topic)],
+ ['Вопросы и ответы собеседований','Готовые ответы и уточняющие вопросы.',()=>readMode('answers',topic)],
+ ['Production · разбор проблем','Симптом, причина, диагностика и исправление.',()=>readMode('prod',topic)]
+ ]);
+ menuGroup('Тренироваться',[
+ ['Тесты','До 7 вопросов с вариантами ответов.',()=>start('tests')],
+ ['Практические задачи','Go-код и backend-сценарии.',()=>standalonePractice()],
+ ['Расследование багов','Самостоятельно предложи план диагностики.',()=>caseTraining('Production')],
+ ['Симуляция собеседования · до 5 вопросов','Открытые ответы; новые вопросы и повторение ошибок.',mockInterview]
+ ]);
+ menuGroup('Закреплять знания',[
+ ['Повторить ошибки','Выбери теорию или практику.',()=>reviewMenu('mistakes')],
+ ['Повторить по расписанию','Темы, срок повторения которых наступил.',()=>reviewMenu('review')],
+ ['Мой прогресс','Раздельная статистика теории и практики.',statistics]
+ ])}
+function reviewMenu(mode){render('<section><h2>'+ (mode==='review'?'Повторение по расписанию':'Повторение ошибок')+'</h2><p>Выбери тип тренировки.</p></section>');btn('Теория',()=>start(mode));btn('Практика',()=>standalonePractice(mode));btn('На главную',home)}
+
 function readMode(mode,group='',selected=''){
  const labels={must:'Обязательные знания',answers:'Собеседования',prod:'Production'};
  state.readingHistory ||= {};const hist=state.readingHistory[mode] ||= {};
@@ -60,7 +81,7 @@ function start(mode){
 }
 function question(){
  const s=session;if(s.index>=s.qs.length){if(s.mode==='daily')practice();else finish();return}
- const q=s.qs[s.index];M.markShown(state,q);s.shown.push(q.concept);state.recentConcepts=[...new Set([...s.shown,...(state.recentConcepts||[])])].slice(0,8);save();render('<small>Вопрос '+(s.index+1)+' / '+s.qs.length+'</small><progress max="'+s.qs.length+'" value="'+s.index+'"></progress><section><h2>'+esc(q.question)+'</h2><div id="choices"></div><div id="feedback" aria-live="polite"></div></section>');
+ const q=s.qs[s.index];M.markShown(state,q);s.shown.push(q.concept);state.recentConcepts=[...new Set([...s.shown,...(state.recentConcepts||[])])].slice(0,8);save();render('<small>Вопрос '+(s.index+1)+' / '+s.qs.length+' · '+esc(M.concepts.find(c=>c.id===q.concept)?.title||'')+'</small><progress max="'+s.qs.length+'" value="'+s.index+'"></progress><section><h2>'+esc(q.question)+'</h2><div id="choices"></div><div id="feedback" aria-live="polite"></div></section>');
  const area=document.getElementById('choices');
  for(const choice of q.choices){const b=document.createElement('button');b.textContent=choice.label;b.onclick=()=>{for(const x of area.querySelectorAll('button'))x.disabled=true;const ok=choice.correct;s.correct+=Number(ok);M.record(state,q,ok);save();document.getElementById('feedback').innerHTML='<p class="'+(ok?'good':'bad')+'">'+(ok?'Верно':'Неверно. Ответ: '+esc(q.options[q.correct]))+'</p><p>'+esc(q.explanation)+'</p>';btn('Следующий вопрос',()=>{s.index++;question()})};area.append(b)}
 }
@@ -70,15 +91,15 @@ function caseTraining(type){
  session={mode:'practice',queue:'all',qs:[],index:0,correct:0,shown:[]};backendPractice(e)
 }
 function mockInterview(){
- const qs=M.nextQuestions(rows.filter(q=>inTopic(q.concept)),state,5);
+ const qs=M.nextInterview(M.interviewPool(reading).filter(q=>inTopic(q.concept)),state,5);
  if(!qs.length){home();return}
  let i=0,score=0,assisted=0;
  function show(){
-  if(i===qs.length){render('<section><h2>Собеседование завершено</h2><p>Самооценка: '+score+' / '+qs.length+' · с подсказкой: '+assisted+'</p><p>Результат не меняет статистику автоматических тестов. Сверяй ответы с эталоном.</p></section>');btn('Новое собеседование',mockInterview);btn('На главную',home);return}
+  if(i===qs.length){render('<section><h2>Собеседование завершено</h2><p>Самооценка: '+score+' / '+qs.length+' · с подсказкой: '+assisted+'</p><p>История собеседований сохраняется отдельно. Результат не меняет статистику автоматических тестов.</p></section>');btn('Новое собеседование',mockInterview);btn('На главную',home);return}
   const q=qs[i];let revealed=false,done=false,help=false;
   render('<section><small>Вопрос '+(i+1)+' / '+qs.length+'</small><h2>'+esc(q.question)+'</h2><p>Ответь своими словами, объясни почему и назови ограничения.</p><textarea id="interview-answer" rows="5" placeholder="Твой ответ"></textarea><div id="interview-feedback" aria-live="polite"></div></section>');
-  const reveal=btn('Сверить с эталоном',()=>{if(revealed)return;revealed=true;help=!document.getElementById('interview-answer').value.trim();document.getElementById('interview-answer').disabled=true;reveal.disabled=true;document.getElementById('interview-feedback').innerHTML='<h3>Ориентир ответа</h3><p>'+esc(q.options[q.correct])+'</p><p>'+esc(q.explanation)+'</p>';
-   const mark=ok=>{if(done)return;done=true;score+=Number(ok&&!help);assisted+=Number(help);i++;show()};
+  const reveal=btn('Сверить с эталоном',()=>{if(revealed)return;revealed=true;help=!document.getElementById('interview-answer').value.trim();document.getElementById('interview-answer').disabled=true;reveal.disabled=true;document.getElementById('interview-feedback').innerHTML='<h3>Ориентир ответа</h3><p>'+esc(q.answer)+'</p>';
+   const mark=ok=>{if(done)return;done=true;score+=Number(ok&&!help);assisted+=Number(help);M.recordInterview(state,q,ok,Date.now(),help);save();i++;show()};
    btn('Ответил самостоятельно и по сути',()=>mark(true));btn('Не ответил или допустил ошибку',()=>mark(false));
   });btn('На главную',home)
  }show()
