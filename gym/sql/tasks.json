@@ -263,5 +263,317 @@
       "ORDER BY id задаёт устойчивый порядок по уникальному ключу.",
       "LIMIT 2 возвращает следующую страницу."
     ]
+  },
+  {
+    "id": "insert",
+    "title": "INSERT",
+    "prompt": "Добавь заказ 106 пользователя 4 на 90 денежных единиц с датой 2026-01-05 без оплаты.",
+    "solution": "INSERT INTO orders(id,user_id,amount,created_at) VALUES (106,4,90,'2026-01-05');",
+    "verify": "SELECT id,user_id,amount,paid_at IS NULL FROM orders WHERE id=106",
+    "expected": [
+      [
+        106,
+        4,
+        90,
+        "t"
+      ]
+    ],
+    "hints": [
+      "Укажи столбцы явно.",
+      "paid_at допускает NULL."
+    ],
+    "walkthrough": [
+      "INSERT создаёт новую строку.",
+      "Внешний ключ проверяет пользователя.",
+      "Отсутствие paid_at означает NULL."
+    ],
+    "negative": "INSERT INTO orders(id,user_id,amount,created_at) VALUES (106,4,91,'2026-01-05');",
+    "mode": "write"
+  },
+  {
+    "id": "update",
+    "title": "UPDATE",
+    "prompt": "Пометь заказ 103 оплаченным 2026-01-06. Другие поля и строки не меняй.",
+    "solution": "UPDATE orders SET paid_at='2026-01-06' WHERE id=103;",
+    "verify": "SELECT id,paid_at::text FROM orders ORDER BY id",
+    "expected": [
+      [
+        101,
+        "2026-01-01"
+      ],
+      [
+        102,
+        "2026-01-02"
+      ],
+      [
+        103,
+        "2026-01-06"
+      ],
+      [
+        104,
+        "2026-01-03"
+      ],
+      [
+        105,
+        ""
+      ]
+    ],
+    "hints": [
+      "Ограничь UPDATE по первичному ключу.",
+      "Меняй только paid_at."
+    ],
+    "walkthrough": [
+      "WHERE выбирает одну строку.",
+      "SET устанавливает новую дату.",
+      "Остальные строки сохраняются."
+    ],
+    "negative": "UPDATE orders SET paid_at='2026-01-06';",
+    "mode": "write"
+  },
+  {
+    "id": "delete",
+    "title": "DELETE",
+    "prompt": "Удали только неоплаченные заказы пользователя 1.",
+    "solution": "DELETE FROM orders WHERE user_id=1 AND paid_at IS NULL;",
+    "verify": "SELECT id FROM orders ORDER BY id",
+    "expected": [
+      [
+        101
+      ],
+      [
+        102
+      ],
+      [
+        104
+      ],
+      [
+        105
+      ]
+    ],
+    "hints": [
+      "Нужно два условия одновременно.",
+      "NULL проверяется через IS NULL."
+    ],
+    "walkthrough": [
+      "WHERE ограничивает пользователя.",
+      "IS NULL исключает оплаченные заказы.",
+      "DELETE удаляет только совпавшие строки."
+    ],
+    "negative": "DELETE FROM orders WHERE paid_at IS NULL;",
+    "mode": "write"
+  },
+  {
+    "id": "upsert",
+    "title": "UPSERT",
+    "prompt": "Установи статус пользователя 1 в online, а пользователя 4 в away. При конфликте по user_id обнови status.",
+    "solution": "INSERT INTO statuses(user_id,status) VALUES (1,'online'),(4,'away') ON CONFLICT(user_id) DO UPDATE SET status=excluded.status;",
+    "verify": "SELECT user_id,status FROM statuses ORDER BY user_id",
+    "expected": [
+      [
+        1,
+        "online"
+      ],
+      [
+        2,
+        "away"
+      ],
+      [
+        4,
+        "away"
+      ]
+    ],
+    "hints": [
+      "user_id — первичный ключ.",
+      "EXCLUDED содержит предложенную строку."
+    ],
+    "walkthrough": [
+      "INSERT пытается добавить обе записи.",
+      "Для существующего ключа ON CONFLICT обновляет status.",
+      "Новый ключ вставляется без конфликта."
+    ],
+    "negative": "INSERT INTO statuses(user_id,status) VALUES (1,'online'),(4,'away') ON CONFLICT DO NOTHING;",
+    "mode": "write"
+  },
+  {
+    "id": "idempotent",
+    "title": "Идемпотентная запись",
+    "prompt": "Зарегистрируй событие evt-1 с payload new, но не изменяй существующее событие с этим ключом. Добавь evt-2 с payload fresh.",
+    "solution": "INSERT INTO events(event_id,payload) VALUES ('evt-1','new'),('evt-2','fresh') ON CONFLICT(event_id) DO NOTHING;",
+    "verify": "SELECT event_id,payload FROM events ORDER BY event_id",
+    "expected": [
+      [
+        "evt-1",
+        "original"
+      ],
+      [
+        "evt-2",
+        "fresh"
+      ]
+    ],
+    "hints": [
+      "Ключ события уникален.",
+      "При повторе запись менять не надо."
+    ],
+    "walkthrough": [
+      "Уникальность обеспечивается первичным ключом.",
+      "DO NOTHING игнорирует конфликт.",
+      "Новое событие сохраняется, старое остаётся прежним."
+    ],
+    "negative": "INSERT INTO events VALUES ('evt-1','new'),('evt-2','fresh') ON CONFLICT(event_id) DO UPDATE SET payload=excluded.payload;",
+    "mode": "write"
+  },
+  {
+    "id": "reserve",
+    "title": "Условное обновление",
+    "prompt": "Спиши 30 с остатка счёта 1 только если средств достаточно. Попытайся списать 100 со счёта 2 по тому же правилу.",
+    "solution": "UPDATE accounts SET balance=balance-30 WHERE id=1 AND balance>=30; UPDATE accounts SET balance=balance-100 WHERE id=2 AND balance>=100;",
+    "verify": "SELECT id,balance FROM accounts ORDER BY id",
+    "expected": [
+      [
+        1,
+        70
+      ],
+      [
+        2,
+        50
+      ],
+      [
+        3,
+        0
+      ]
+    ],
+    "hints": [
+      "Проверку остатка можно включить в WHERE.",
+      "Списание выполняй выражением balance - сумма."
+    ],
+    "walkthrough": [
+      "Первое условие истинно, остаток уменьшается.",
+      "Второй счёт не удовлетворяет условию.",
+      "CHECK защищает неотрицательность, а условный UPDATE позволяет отказать без ошибки."
+    ],
+    "negative": "UPDATE accounts SET balance=balance-30 WHERE id=1; UPDATE accounts SET balance=0 WHERE id=2;",
+    "mode": "write"
+  },
+  {
+    "id": "transfer",
+    "title": "BEGIN и COMMIT",
+    "prompt": "В одной явной транзакции переведи 40 со счёта 1 на счёт 2. Зафиксируй изменения.",
+    "solution": "BEGIN; UPDATE accounts SET balance=balance-40 WHERE id=1; UPDATE accounts SET balance=balance+40 WHERE id=2; COMMIT;",
+    "verify": "SELECT id,balance FROM accounts ORDER BY id",
+    "expected": [
+      [
+        1,
+        60
+      ],
+      [
+        2,
+        90
+      ],
+      [
+        3,
+        0
+      ]
+    ],
+    "hints": [
+      "Обе операции должны быть между BEGIN и COMMIT.",
+      "В этой задаче достаточный остаток известен заранее."
+    ],
+    "walkthrough": [
+      "BEGIN открывает транзакцию.",
+      "Дебет и кредит выполняются в ней.",
+      "COMMIT делает обе записи видимыми другим транзакциям."
+    ],
+    "negative": "BEGIN; UPDATE accounts SET balance=balance-40 WHERE id=1; COMMIT;",
+    "mode": "write"
+  },
+  {
+    "id": "rollback",
+    "title": "ROLLBACK",
+    "prompt": "В явной транзакции измени остаток счёта 1 на 0, затем отмени изменение.",
+    "solution": "BEGIN; UPDATE accounts SET balance=0 WHERE id=1; ROLLBACK;",
+    "verify": "SELECT id,balance FROM accounts ORDER BY id",
+    "expected": [
+      [
+        1,
+        100
+      ],
+      [
+        2,
+        50
+      ],
+      [
+        3,
+        0
+      ]
+    ],
+    "hints": [
+      "Не используй COMMIT.",
+      "ROLLBACK отменяет незавершённую транзакцию."
+    ],
+    "walkthrough": [
+      "BEGIN открывает транзакцию.",
+      "UPDATE меняет строку внутри неё.",
+      "ROLLBACK отменяет изменение, исходный остаток сохраняется."
+    ],
+    "negative": "BEGIN; UPDATE accounts SET balance=0 WHERE id=1; COMMIT;",
+    "mode": "write"
+  },
+  {
+    "id": "savepoint",
+    "title": "SAVEPOINT",
+    "prompt": "В транзакции начисли 10 счёту 1, создай savepoint, начисли 20 счёту 2, отмени только второе начисление и зафиксируй первое.",
+    "solution": "BEGIN; UPDATE accounts SET balance=balance+10 WHERE id=1; SAVEPOINT second_change; UPDATE accounts SET balance=balance+20 WHERE id=2; ROLLBACK TO SAVEPOINT second_change; COMMIT;",
+    "verify": "SELECT id,balance FROM accounts ORDER BY id",
+    "expected": [
+      [
+        1,
+        110
+      ],
+      [
+        2,
+        50
+      ],
+      [
+        3,
+        0
+      ]
+    ],
+    "hints": [
+      "Точка сохранения должна быть после первого начисления.",
+      "ROLLBACK TO не завершает транзакцию."
+    ],
+    "walkthrough": [
+      "Первое обновление предшествует SAVEPOINT.",
+      "Второе обновление отменяется через ROLLBACK TO.",
+      "COMMIT сохраняет первое начисление."
+    ],
+    "negative": "BEGIN; UPDATE accounts SET balance=balance+10 WHERE id=1; UPDATE accounts SET balance=balance+20 WHERE id=2; COMMIT;",
+    "mode": "write"
+  },
+  {
+    "id": "outbox",
+    "title": "Transactional outbox",
+    "prompt": "В одной транзакции создай заказ 106 пользователя 4 на 90 от 2026-01-05 и событие order-106 с payload created. Зафиксируй обе записи.",
+    "solution": "BEGIN; INSERT INTO orders(id,user_id,amount,created_at) VALUES (106,4,90,'2026-01-05'); INSERT INTO events VALUES ('order-106','created'); COMMIT;",
+    "verify": "SELECT o.id,o.amount,e.event_id,e.payload FROM orders o JOIN events e ON e.event_id='order-'||o.id WHERE o.id=106",
+    "expected": [
+      [
+        106,
+        90,
+        "order-106",
+        "created"
+      ]
+    ],
+    "hints": [
+      "Запись заказа и события должна быть атомарной.",
+      "Используй общую транзакцию, а не два независимых COMMIT."
+    ],
+    "walkthrough": [
+      "BEGIN открывает транзакцию.",
+      "Обе записи создаются в одной базе.",
+      "COMMIT сохраняет обе; доставка события брокеру не входит в эту задачу."
+    ],
+    "negative": "INSERT INTO orders(id,user_id,amount,created_at) VALUES (106,4,90,'2026-01-05');",
+    "mode": "write"
   }
 ]
