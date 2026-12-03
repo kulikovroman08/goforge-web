@@ -1,0 +1,20 @@
+name: SQL Lab checks
+on:
+  pull_request:
+  push:
+    branches: [main, 'feature/sql-lab']
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gym/sql
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start PostgreSQL
+        run: docker compose up -d --wait
+      - name: Verify all reference queries and negative example
+        run: python3 check.py --self-test
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
