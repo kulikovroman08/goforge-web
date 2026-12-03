@@ -1,0 +1,267 @@
+[
+  {
+    "id": "filter",
+    "title": "SELECT, WHERE и ORDER BY",
+    "prompt": "Верни id и name активных пользователей по возрастанию id.",
+    "solution": "SELECT id, name FROM users WHERE active ORDER BY id",
+    "expected": [
+      [
+        1,
+        "Anna"
+      ],
+      [
+        2,
+        "Boris"
+      ],
+      [
+        4,
+        "Dina"
+      ]
+    ],
+    "hints": [
+      "Фильтр применяется к строкам до сортировки.",
+      "Булево поле active можно использовать непосредственно в WHERE."
+    ],
+    "walkthrough": [
+      "FROM выбирает users.",
+      "WHERE оставляет активных пользователей.",
+      "ORDER BY id задаёт гарантированный порядок результата."
+    ]
+  },
+  {
+    "id": "null",
+    "title": "NULL",
+    "prompt": "Верни id заказов, у которых отсутствует дата оплаты, по id.",
+    "solution": "SELECT id FROM orders WHERE paid_at IS NULL ORDER BY id",
+    "expected": [
+      [
+        103
+      ],
+      [
+        105
+      ]
+    ],
+    "hints": [
+      "NULL означает отсутствующее значение.",
+      "Используй IS NULL, а не = NULL."
+    ],
+    "walkthrough": [
+      "Сравнение с NULL через = даёт unknown.",
+      "WHERE пропускает только true.",
+      "IS NULL находит заказы без даты оплаты."
+    ]
+  },
+  {
+    "id": "join",
+    "title": "INNER JOIN",
+    "prompt": "Верни id оплаченного заказа и имя покупателя, по id заказа.",
+    "solution": "SELECT o.id, u.name FROM orders o JOIN users u ON u.id=o.user_id WHERE o.paid_at IS NOT NULL ORDER BY o.id",
+    "expected": [
+      [
+        101,
+        "Anna"
+      ],
+      [
+        102,
+        "Anna"
+      ],
+      [
+        104,
+        "Boris"
+      ]
+    ],
+    "hints": [
+      "Связь orders.user_id → users.id.",
+      "Условие оплаты проверяй по paid_at."
+    ],
+    "walkthrough": [
+      "JOIN связывает заказ с покупателем.",
+      "WHERE исключает неоплаченные заказы.",
+      "SELECT возвращает нужные поля, ORDER BY сортирует по id заказа."
+    ]
+  },
+  {
+    "id": "left-join",
+    "title": "LEFT JOIN",
+    "prompt": "Верни id пользователей без единого заказа по id.",
+    "solution": "SELECT u.id FROM users u LEFT JOIN orders o ON o.user_id=u.id WHERE o.id IS NULL ORDER BY u.id",
+    "expected": [
+      [
+        4
+      ]
+    ],
+    "hints": [
+      "Нужно сохранить пользователей без совпадений.",
+      "Проверяй NULL в обязательном ключе правой таблицы."
+    ],
+    "walkthrough": [
+      "LEFT JOIN сохраняет всех пользователей.",
+      "Для пользователя без заказа поля o заполнены NULL.",
+      "WHERE o.id IS NULL оставляет только отсутствующие совпадения."
+    ]
+  },
+  {
+    "id": "count",
+    "title": "GROUP BY и COUNT",
+    "prompt": "Верни id каждого пользователя и число его заказов, включая нулевые значения. Сортировка по id.",
+    "solution": "SELECT u.id, count(o.id) FROM users u LEFT JOIN orders o ON o.user_id=u.id GROUP BY u.id ORDER BY u.id",
+    "expected": [
+      [
+        1,
+        3
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        3,
+        1
+      ],
+      [
+        4,
+        0
+      ]
+    ],
+    "hints": [
+      "Группируй по id пользователя.",
+      "COUNT(o.id), а не COUNT(*), игнорирует NULL."
+    ],
+    "walkthrough": [
+      "LEFT JOIN сохраняет пользователя без заказов.",
+      "GROUP BY объединяет строки одного пользователя.",
+      "COUNT(o.id) считает только реальные заказы."
+    ]
+  },
+  {
+    "id": "having",
+    "title": "HAVING",
+    "prompt": "Верни id пользователей с двумя или более заказами и число заказов, по id.",
+    "solution": "SELECT user_id, count(*) FROM orders GROUP BY user_id HAVING count(*) >= 2 ORDER BY user_id",
+    "expected": [
+      [
+        1,
+        3
+      ]
+    ],
+    "hints": [
+      "Сначала сформируй группы.",
+      "Фильтрация агрегата выполняется в HAVING."
+    ],
+    "walkthrough": [
+      "GROUP BY создаёт группы заказов по пользователю.",
+      "COUNT(*) считает строки каждой группы.",
+      "HAVING исключает группы, где меньше двух заказов."
+    ]
+  },
+  {
+    "id": "revenue",
+    "title": "SUM и COALESCE",
+    "prompt": "Для каждого пользователя верни id и сумму оплаченных заказов в целых денежных единицах. Если оплаченных нет, верни 0. Сортировка по id.",
+    "solution": "SELECT u.id, coalesce(sum(o.amount),0) FROM users u LEFT JOIN orders o ON o.user_id=u.id AND o.paid_at IS NOT NULL GROUP BY u.id ORDER BY u.id",
+    "expected": [
+      [
+        1,
+        350
+      ],
+      [
+        2,
+        150
+      ],
+      [
+        3,
+        0
+      ],
+      [
+        4,
+        0
+      ]
+    ],
+    "hints": [
+      "Условие paid_at помести в ON, чтобы сохранить всех пользователей.",
+      "SUM пустого набора ненулевых значений возвращает NULL."
+    ],
+    "walkthrough": [
+      "LEFT JOIN с условием оплаты оставляет каждого пользователя.",
+      "SUM складывает суммы совпавших оплаченных заказов.",
+      "COALESCE заменяет NULL на ноль."
+    ]
+  },
+  {
+    "id": "cte",
+    "title": "CTE и подзапрос",
+    "prompt": "Верни id и сумму заказа, если сумма строго больше средней суммы всех заказов. Сортировка по id.",
+    "solution": "WITH avg_order AS (SELECT avg(amount) AS value FROM orders) SELECT o.id,o.amount FROM orders o CROSS JOIN avg_order a WHERE o.amount>a.value ORDER BY o.id",
+    "expected": [
+      [
+        102,
+        250
+      ],
+      [
+        104,
+        150
+      ]
+    ],
+    "hints": [
+      "Вычисли AVG отдельно от WHERE.",
+      "CTE может вернуть одну строку со средним."
+    ],
+    "walkthrough": [
+      "Среднее всех пяти сумм равно 126.",
+      "CTE возвращает одно агрегированное значение.",
+      "Сравнение с ним оставляет суммы 250 и 150."
+    ]
+  },
+  {
+    "id": "window",
+    "title": "ROW_NUMBER и PARTITION BY",
+    "prompt": "Для каждого покупателя с заказами верни user_id и id самого нового заказа. Новизна определяется created_at DESC, затем id DESC. Сортировка по user_id.",
+    "solution": "WITH ranked AS (SELECT user_id,id,row_number() OVER(PARTITION BY user_id ORDER BY created_at DESC,id DESC) AS rn FROM orders) SELECT user_id,id FROM ranked WHERE rn=1 ORDER BY user_id",
+    "expected": [
+      [
+        1,
+        103
+      ],
+      [
+        2,
+        104
+      ],
+      [
+        3,
+        105
+      ]
+    ],
+    "hints": [
+      "Нумерация должна начинаться отдельно для каждого покупателя.",
+      "Фильтруй rn во внешнем запросе."
+    ],
+    "walkthrough": [
+      "PARTITION BY разделяет строки по user_id.",
+      "ROW_NUMBER нумерует внутри группы по времени и id.",
+      "Внешний WHERE rn=1 выбирает самый новый заказ."
+    ]
+  },
+  {
+    "id": "keyset",
+    "title": "Keyset pagination",
+    "prompt": "Верни следующие два id заказа после курсора id=102, по возрастанию id.",
+    "solution": "SELECT id FROM orders WHERE id>102 ORDER BY id LIMIT 2",
+    "expected": [
+      [
+        103
+      ],
+      [
+        104
+      ]
+    ],
+    "hints": [
+      "Курсор — последний уже полученный id.",
+      "Не используй OFFSET для этой задачи."
+    ],
+    "walkthrough": [
+      "WHERE id>102 ограничивает диапазон.",
+      "ORDER BY id задаёт устойчивый порядок по уникальному ключу.",
+      "LIMIT 2 возвращает следующую страницу."
+    ]
+  }
+]
