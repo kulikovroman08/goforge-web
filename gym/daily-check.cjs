@@ -94,3 +94,12 @@ for(let i=0;i<30;i++){const e=M.nextSqlExercise(sqlState,'all',now+i,()=>0.3);as
 const sqle=M.sqlExercise('mvcc');M.record(sqlState,sqle,false,now);assert(M.skillStats(sqlState,'mvcc','practice').weak);assert.equal(M.skillStats(sqlState,'mvcc','theory'),undefined);
 assert.equal(M.nextSqlExercise(sqlState,'review',now+10800000,()=>0.3).concept,'mvcc');
 assert.equal(M.nextExercise({},[],now,()=>0.3,'all',[]),null);
+
+assert.equal(M.BACKEND_CASES.length,16);
+for(const t of M.BACKEND_CASES){assert(M.concepts.some(c=>c.id===t.concept));assert(t.answer&&t.hints.length===2&&t.walkthrough.length>=3)}
+const mixed={stats:{},seen:{}},seenPractice=new Set();
+for(let i=0;i<146;i++){const e=M.nextDailyExercise(mixed,[],now+i,()=>0.3);const key=e.sqlId?'sql:'+e.sqlId:e.caseId?'case:'+e.caseId:'go:'+e.template;assert(!seenPractice.has(key),key);seenPractice.add(key)}
+const weakBackend={stats:{},seen:{}};M.record(weakBackend,M.backendExercise('redis-lock'),false,now);
+assert.equal(M.nextDailyExercise(weakBackend,[],now+10800000,()=>0.3,'review').concept,'stampede');
+assert.equal(M.nextDailyExercise(weakBackend,[],now+10800000,()=>0.3,'review',null,'Kafka'),null);
+assert.equal(M.nextDailyExercise({},[],now,()=>0.3,'all',null,'PostgreSQL').backend,true);
