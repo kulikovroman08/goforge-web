@@ -2,14 +2,15 @@
 const M=window.GoForgeDaily,host=document.getElementById('daily'),KEY='goforge-daily-v1';
 let state={seen:{},stats:{},sessions:0,variant:0,dates:{},recentConcepts:[],practiceHistory:{},practiceVariants:{}},storageOK=true;
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.seen&&s.stats)state={...state,...s}}catch{storageOK=false}
+M.migrateStats(state);
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{storageOK=false}}
 const rows=M.pool(window.GOFORGE_GYM_CATALOG||[],window.GOFORGE_GYM_QUIZ_BANK||{});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const day=()=>new Date().toLocaleDateString('sv-SE');let session=null;const reading=window.GoForgeReading.cards;
 function render(html){host.innerHTML=html+(!storageOK?'<p class="bad">Хранилище недоступно: прогресс может не сохраниться.</p>':'')}
 function btn(label,fn){const b=document.createElement('button');b.textContent=label;b.className='primary';b.onclick=fn;host.append(b);return b}
-function home(){session=null;render('<section><h2>Повторение знаний</h2><p>Читай тезисы, ответы и production-разборы независимо от тестов.</p><p>'+reading.length+' расширенных карточек · '+M.concepts.length+' тем в банке · '+rows.length+' тестовых записей</p><p>Завершено смешанных тренировок: '+state.sessions+'</p></section>');
-btn('Обязательные знания · 10 минут',()=>readMode('must'));btn('Собеседования · вопросы и ответы',()=>readMode('answers'));btn('Production · проблемы и решения',()=>readMode('prod'));btn('Тесты · отдельная тренировка',()=>start('tests'));btn('Практические задачи · отдельно',standalonePractice);btn('Повторить ошибки',()=>start('mistakes'));btn('Статистика по темам',statistics);btn('Смешанная тренировка (прежний режим)',()=>start('daily'))}
+function home(){session=null;const review=M.reviewSummary(state),pr=M.reviewSummary(state,Date.now(),'practice');render('<section><h2>Повторение знаний</h2><p>Читай тезисы, ответы и production-разборы независимо от тестов.</p><p>'+reading.length+' расширенных карточек · '+M.concepts.length+' тем в банке · '+rows.length+' тестовых записей</p><p>Завершено смешанных тренировок: '+state.sessions+'</p><p>Теория: слабых '+review.weak+' · пора повторить '+review.due+'</p><p>Практика: слабых '+pr.weak+' · пора повторить '+pr.due+'</p><p>Практика: '+M.TEMPLATE_COUNT+' шаблонов</p></section>');
+btn('Обязательные знания · 10 минут',()=>readMode('must'));btn('Собеседования · вопросы и ответы',()=>readMode('answers'));btn('Production · проблемы и решения',()=>readMode('prod'));btn('Тесты · отдельная тренировка',()=>start('tests'));btn('Практические задачи · отдельно',standalonePractice);btn('Повторить ошибки',()=>start('mistakes'));btn('Повторить теорию по расписанию',()=>start('review'));btn('Повторить практику по расписанию',()=>standalonePractice('review'));btn('Повторить ошибки в коде',()=>standalonePractice('mistakes'));btn('Статистика по темам',statistics);btn('Смешанная тренировка (прежний режим)',()=>start('daily'))}
 function readMode(mode,group='',selected=''){
  const labels={must:'Обязательные знания',answers:'Собеседования',prod:'Production'};
  state.readingHistory ||= {};const hist=state.readingHistory[mode] ||= {};
@@ -34,12 +35,20 @@ function chooseReading(mode,group=''){
  function update(){topicSelect.innerHTML='<option value="">Продолжить по порядку повторения</option>'+reading.filter(c=>!groupSelect.value||c.group===groupSelect.value).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.title)+'</option>').join('')}
  groupSelect.onchange=update;update();btn('Открыть',()=>readMode(mode,groupSelect.value,topicSelect.value));btn('На главную',home);
 }
-function standalonePractice(){session={mode:'practice',qs:[],index:0,correct:0,shown:[]};practice()}
-function statistics(){render('<section><h2>Знания по темам</h2>'+M.concepts.map(c=>{const s=state.stats[c.id];return '<h3>'+esc(c.title)+'</h3><p>'+(s?s.correct+' / '+s.attempts+' верно · '+s.streak+' подряд · повтор '+new Date(s.due).toLocaleString('ru-RU'):'Ещё не проверено')+'</p>'}).join('')+'</section>');btn('На главную',home)}
+function standalonePractice(queue='all'){session={mode:'practice',queue,qs:[],index:0,correct:0,shown:[]};practice()}
+function statistics(){
+ const now=Date.now(),summary=M.reviewSummary(state,now);
+ const labels={new:'Ещё не проверено',weak:'Слабая тема','weak-due':'Слабая тема · пора повторить',due:'Пора повторить',learning:'По расписанию'};
+ render('<section><h2>Знания по темам</h2><p>Слабых: '+summary.weak+' · Пора повторить: '+summary.due+' · Не проверено: '+summary.new+'</p>'+M.concepts.map(c=>{
+  const line=(skill,label)=>{const s=M.skillStats(state,c.id,skill),status=M.reviewStatus(s,now);return '<p>'+label+': '+labels[status]+(s?' · '+s.correct+' / '+s.attempts+' верно · серия: '+s.streak+' · следующее: '+new Date(s.due).toLocaleString('ru-RU'):'')+'</p>'};
+  const old=state.stats[c.id]?.legacy;
+  return '<h3>'+esc(c.title)+'</h3>'+line('theory','Теория')+(M.practiceConcepts().has(c.id)?line('practice','Практика'):'<p>Практика: шаблон пока отсутствует</p>')+(old?'<p class="muted">Прежняя общая статистика: '+esc(old.correct)+' / '+esc(old.attempts)+' верно (без разделения навыков)</p>':'');
+ }).join('')+'</section>');btn('На главную',home)
+}
 function theory(cs,next){render('<section><h2>Обязательно знать</h2>'+cs.map(c=>'<h3>'+esc(c.title)+'</h3><p>'+esc(c.rule)+'</p><small><a href="'+esc(c.source)+'">Источник</a>'+(c.task?' · <a href="./?task='+encodeURIComponent(c.task)+'&tab=learn">Полный урок</a>':'')+'</small>').join('')+'</section>');btn('Продолжить',next);btn('На главную',home)}
 function start(mode){
- const candidates=mode==='interview'?rows.filter(q=>q.interview):mode==='mistakes'?rows.filter(q=>state.stats[q.concept]&&state.stats[q.concept].streak===0):rows;
- if(!candidates.length){render('<section>Пока нет слабых тем для повторения.</section>');btn('На главную',home);return}
+ const candidates=mode==='interview'?rows.filter(q=>q.interview):mode==='mistakes'?rows.filter(q=>['weak','weak-due'].includes(M.reviewStatus(M.skillStats(state,q.concept,'theory')))):mode==='review'?rows.filter(q=>['weak-due','due'].includes(M.reviewStatus(M.skillStats(state,q.concept,'theory')))):rows;
+ if(!candidates.length){render('<section>'+(mode==='review'?'Пока нет тем, срок повторения которых наступил.':'Пока нет слабых тем для повторения.')+'</section>');btn('На главную',home);return}
  const qs=M.nextQuestions(candidates,state,['daily','tests'].includes(mode)?7:5);
  session={mode,qs,index:0,correct:0,shown:[]};
  if(mode==='daily'){const cs=[...new Set(qs.slice(0,3).map(q=>q.concept))].map(id=>M.concepts.find(c=>c.id===id));theory(cs,question)}else question();
@@ -51,16 +60,17 @@ function question(){
  for(const choice of q.choices){const b=document.createElement('button');b.textContent=choice.label;b.onclick=()=>{for(const x of area.querySelectorAll('button'))x.disabled=true;const ok=choice.correct;s.correct+=Number(ok);M.record(state,q,ok);save();document.getElementById('feedback').innerHTML='<p class="'+(ok?'good':'bad')+'">'+(ok?'Верно':'Неверно. Ответ: '+esc(q.options[q.correct]))+'</p><p>'+esc(q.explanation)+'</p>';btn('Следующий вопрос',()=>{s.index++;question()})};area.append(b)}
 }
 function practice(retry=null){
- const e=retry||M.nextExercise(state,session.qs.map(q=>q.concept));state.recentConcepts=[...new Set([e.concept,...(state.recentConcepts||[])])].slice(0,8);save();
+ const e=retry||M.nextExercise(state,session.qs.map(q=>q.concept),Date.now(),Math.random,session.queue||'all');if(!e){render('<section>Нет практических задач для выбранного повторения.</section>');btn('На главную',home);return}state.recentConcepts=[...new Set([e.concept,...(state.recentConcepts||[])])].slice(0,8);save();
  const imports=['fmt',...(e.imports||[])].join(', ');
  render('<section><h2>Быстрая задача · '+(e.options?'найди исправление':'предскажи вывод')+'</h2><p>Фрагмент внутри main; импорты: '+esc(imports)+'.</p><p id="attempt">Попытка 1 из 3</p><pre>'+esc(e.code)+'</pre><details><summary>Как читать код</summary><ol><li>Отметь исходные значения и владельцев данных.</li><li>Проследи операции в порядке выполнения, отдельно отложенные вызовы и синхронизацию.</li><li>Запиши вывод или проверь предложенное исправление.</li></ol></details>'+(e.prompt?'<p>'+esc(e.prompt)+'</p><div id="practice-choices"></div>':'<label for="answer">Твой ответ</label><textarea id="answer" autocomplete="off" spellcheck="false" placeholder="Вывод программы" rows="3"></textarea>')+'<div id="result" aria-live="polite"></div></section>');
  let attempts=0,finished=false,controls=[];
  function grade(value){if(finished||!String(value).trim())return;
- const result=M.gradePractice(state,e,attempts,value);attempts=result.attempt;save();
+ const result=M.gradePractice(state,e,attempts,value,Date.now(),Boolean(e.assistedRetry));attempts=result.attempt;save();
  const area=document.getElementById('result');
  if(!result.finished){area.innerHTML='<p class="bad">Неверно. Осталось попыток: '+(3-attempts)+'</p><p>'+esc(result.hint)+'</p>';document.getElementById('attempt').textContent='Попытка '+(attempts+1)+' из 3';return}
  finished=true;controls.forEach(x=>x.disabled=true);session.practice=result.ok;
  area.innerHTML='<p class="'+(result.ok?'good':'bad')+'">'+(result.ok?'Верно':'Три ошибки. Точный ответ:')+'</p><pre>'+esc(e.answer)+'</pre><h3>Пошаговый разбор</h3><ol>'+e.walkthrough.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>'+(e.fixedCode?'<h3>Пример исправления</h3><pre>'+esc(e.fixedCode)+'</pre>':'');
+ if(result.ok&&result.assisted)area.innerHTML+='<p>Решено после обучения. Тема остаётся в очереди повторения: нужен самостоятельный ответ по расписанию.</p>';
  if(!result.ok)btn('Решить похожую задачу',()=>practice(M.retryExercise(state,e)));
  else btn('Завершить тренировку',finish);
  }
@@ -68,6 +78,6 @@ function practice(retry=null){
  else{const input=document.getElementById('answer');controls.push(input,btn('Проверить',()=>grade(input.value)))}
  btn('На главную',home);
 }
-function finish(){const s=session;if(s.mode==='daily'){state.sessions++;state.dates[day()]=(state.dates[day()]||0)+1;save()}render('<section><h2>Тренировка завершена</h2><p>Тест: '+s.correct+' / '+s.qs.length+'</p>'+(['daily','practice'].includes(s.mode)?'<p>Задача: '+(s.practice?'верно':'нужно повторить')+'</p>':'')+'<p>Следующая сессия по возможности выбирает другие темы, а при повторении темы — давно не показанные вопросы.</p></section>');btn('Новая тренировка',()=>s.mode==='practice'?standalonePractice():start(s.mode));btn('На главную',home)}
+function finish(){const s=session;if(s.mode==='daily'){state.sessions++;state.dates[day()]=(state.dates[day()]||0)+1;save()}render('<section><h2>Тренировка завершена</h2>'+(s.qs.length?'<p>Тест: '+s.correct+' / '+s.qs.length+'</p>':'')+(['daily','practice'].includes(s.mode)?'<p>Задача: '+(s.practice?'верно':'нужно повторить')+'</p>':'')+'<p>Сначала возвращаем темы, срок повторения которых наступил, затем новые. Правильные ответы после подсказок не увеличивают серию самостоятельных повторений.</p></section>');btn('Новая тренировка',()=>s.mode==='practice'?standalonePractice(s.queue):start(s.mode));btn('На главную',home)}
 home();if('serviceWorker'in navigator)navigator.serviceWorker.register('../sw.js').catch(()=>{});
 })();

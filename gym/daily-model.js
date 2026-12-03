@@ -17,24 +17,86 @@ function nextQuestions(rows,state,count=7,now=Date.now(),rng=Math.random,exclude
  const seen=state.seen||{},stats=state.stats||{},recent=new Set(state.recentConcepts||[]);
  const blocked=new Set(excluded),used=new Set(),result=[];
  const candidates=shuffle(rows.filter(q=>!blocked.has(q.concept)),rng);
- const priority=q=>{const s=stats[q.concept];return !s?1:s.due<=now?(s.streak===0?0:1):2};
+ const priority=q=>reviewPriority(skillStats(state,q.concept,'theory'),now);
  // Choose different concepts before considering a previously used concept.
  // Within each concept the oldest/unseen wording wins, including across modes.
  while(result.length<count){
   const available=candidates.filter(q=>!used.has(q.concept));
   if(!available.length)break;
-  available.sort((a,b)=>Number(recent.has(a.concept))-Number(recent.has(b.concept))
-   ||priority(a)-priority(b)||(seen[a.id]??-1)-(seen[b.id]??-1));
+  available.sort((a,b)=>priority(a)-priority(b)
+   ||Number(recent.has(a.concept))-Number(recent.has(b.concept))||(seen[a.id]??-1)-(seen[b.id]??-1));
   const q=available[0];result.push(q);used.add(q.concept);
  }
  return result.map(q=>({...q,choices:shuffle(q.options.map((label,i)=>({label,correct:i===q.correct})),rng)}));
 }
-function record(state,q,ok,now=Date.now()){
+const HOUR=3600000;
+const REVIEW_HOURS=[24,72,168,336,720];
+function reviewStatus(s,now=Date.now()){
+ if(!s)return 'new';
+ if(s.weak||s.streak===0)return s.due<=now?'weak-due':'weak';
+ return s.due<=now?'due':'learning';
+}
+function reviewPriority(s,now){
+ const status=reviewStatus(s,now);
+ return {'weak-due':0,due:1,new:2,weak:3,learning:4}[status];
+}
+// Old counters cannot be attributed to a skill. Archive them once; retain weak
+// topics conservatively, without crediting either skill with invented successes.
+function migrateStats(state){
+ state.stats ||= {};
+ for(const [id,s] of Object.entries(state.stats)){
+  if(!s||typeof s!=='object'||s.theory||s.practice||s.legacy)continue;
+  const weak=Boolean(s.weak||s.streak===0&&s.attempts>0);
+  const pending=weak?{weak:true,streak:0,attempts:0,correct:0,due:Number.isFinite(s.due)?s.due:0}:null;
+  state.stats[id]={legacy:{...s},...(pending?{theory:{...pending},...(practiceConcepts().has(id)?{practice:{...pending}}:{})}:{})};
+ }
+ return state;
+}
+function practiceConcepts(){return new Set(Array.from({length:TEMPLATE_COUNT},(_,i)=>exercise(i).concept))}
+function skillStats(state,id,skill){migrateStats(state);return state.stats[id]?.[skill]}
+function setSkillStats(state,id,skill,value){migrateStats(state);state.stats[id]={...state.stats[id],[skill]:value}}
+function reviewSummary(state,now=Date.now(),skill='theory'){
+ const stats=state.stats||{};
+ const result={weak:0,due:0,learning:0,new:0};
+ const supported=skill==='practice'?practiceConcepts():null;
+ for(const c of concepts){
+  if(skill==='practice'&&!supported.has(c.id))continue;
+  const status=reviewStatus(skillStats(state,c.id,skill),now);
+  if(status==='weak'||status==='weak-due')result.weak++;
+  if(status==='weak-due'||status==='due')result.due++;
+  if(status==='learning')result.learning++;
+  if(status==='new')result.new++;
+ }
+ return result;
+}
+// Keep existing statistics and localStorage format. One encounter counts as one answer;
+// a mistake is recorded immediately, even if a learner abandons the exercise.
+function markPracticeMiss(state,e,now=Date.now()){
+ state.stats ||= {};
+ const prev=skillStats(state,e.concept,'practice')||{streak:0,attempts:0,correct:0};
+ const due=prev.weak&&prev.due<=now?prev.due:now+3*HOUR;
+ setSkillStats(state,e.concept,'practice',{...prev,streak:0,weak:true,due,lastMistake:now});
+}
+function record(state,q,ok,now=Date.now(),assisted=false,skill=q.id.startsWith('practice:')?'practice':'theory'){
+ state.stats ||= {};
  if(!q.id.startsWith('practice:'))markShown(state,q,now);
- const prev=state.stats[q.concept]||{streak:0,attempts:0,correct:0};
- const streak=ok?prev.streak+1:0;
- const hours=ok?[24,72,168,336,720][Math.min(streak-1,4)]:3;
- state.stats[q.concept]={streak,attempts:prev.attempts+1,correct:prev.correct+Number(ok),due:now+hours*3600000};
+ const prev=skillStats(state,q.concept,skill)||{streak:0,attempts:0,correct:0};
+ const weak=Boolean(prev.weak||prev.streak===0&&prev.attempts>0);
+ const scheduled=Number.isFinite(prev.due);
+ const eligible=ok&&!assisted&&(!scheduled||now>=prev.due);
+ let streak=prev.streak||0,due=prev.due,nextWeak=weak;
+ if(!ok||assisted){
+  streak=0;nextWeak=true;
+  due=ok&&assisted&&scheduled?Math.min(prev.due,now+3*HOUR):now+3*HOUR;
+ }else if(eligible){
+  streak++;nextWeak=weak&&streak<2;
+  due=now+REVIEW_HOURS[Math.min(streak-1,4)]*HOUR;
+ }
+ if(!Number.isFinite(due))due=now+3*HOUR;
+ setSkillStats(state,q.concept,skill,{...prev,streak,weak:nextWeak,attempts:prev.attempts+1,correct:prev.correct+Number(ok),due,
+  ...(eligible?{lastIndependentReview:now}:{}),
+  ...(!ok||assisted?{lastMistake:prev.lastMistake??now}:{}),
+  ...(assisted?{assisted:(prev.assisted||0)+1}:{})});
 }
 function rawExercise(n){
  const kind=n%30,x=10+Math.floor(n/30)%83,y=x+1,z=x+2,w=x+3;
@@ -128,33 +190,40 @@ function retryExercise(state,previous,now=Date.now()){
    }
  }
  state.practiceVariants[kind]=variant+1;state.practiceHistory[kind]=now;state.lastPracticeConcept=family;
- return {...e,choices:e.options?shuffle(e.options):null};
+ return {...e,assistedRetry:true,choices:e.options?shuffle(e.options):null};
 }
-function gradePractice(state,e,attempt,value,now=Date.now()){
+function gradePractice(state,e,attempt,value,now=Date.now(),assisted=false){
  const norm=x=>String(x).trim().replace(/\s+/g,' ');
  const ok=norm(value)===norm(e.answer);
- if(ok){record(state,e,true,now);return {ok:true,finished:true,attempt:attempt+1}}
+ if(ok){record(state,e,true,now,assisted||attempt>0,'practice');return {ok:true,finished:true,attempt:attempt+1,assisted:assisted||attempt>0}}
  const count=attempt+1;
- if(count>=3){record(state,e,false,now);return {ok:false,finished:true,attempt:count,answer:e.answer}}
+ markPracticeMiss(state,e,now);
+ if(count>=3){record(state,e,false,now,false,'practice');return {ok:false,finished:true,attempt:count,answer:e.answer}}
  return {ok:false,finished:false,attempt:count,hint:e.hints[count-1]};
 }
 const TEMPLATE_COUNT=30+EXTRA_TEMPLATES.length;
 // Rotate real templates and concepts, not just numeric parameters.
-function nextExercise(state,excluded=[],now=Date.now(),rng=Math.random){
+function nextExercise(state,excluded=[],now=Date.now(),rng=Math.random,mode='all'){
  state.practiceHistory ||= {};
  state.practiceVariants ||= {};
  const history=state.practiceHistory;
  let candidates=Array.from({length:TEMPLATE_COUNT},(_,kind)=>({kind,concept:exercise(kind).concept}));
- const outside=candidates.filter(x=>!excluded.includes(x.concept));
- if(outside.length)candidates=outside;
+ if(mode!=='all'){
+  const statuses=mode==='review'?['weak-due','due']:['weak','weak-due'];
+  candidates=candidates.filter(x=>statuses.includes(reviewStatus(skillStats(state,x.concept,'practice'),now)));
+  if(!candidates.length)return null;
+ }
+ const due=candidates.filter(x=>reviewPriority(skillStats(state,x.concept,'practice'),now)<=1);
+ if(due.length)candidates=due;
+ else {const outside=candidates.filter(x=>!excluded.includes(x.concept));if(outside.length)candidates=outside;}
  const last=state.lastPracticeConcept;
- candidates=shuffle(candidates,rng).sort((a,b)=>Number(a.concept===last)-Number(b.concept===last)
-  ||(history[a.kind]??-1)-(history[b.kind]??-1));
+ candidates=shuffle(candidates,rng).sort((a,b)=>reviewPriority(skillStats(state,a.concept,'practice'),now)-reviewPriority(skillStats(state,b.concept,'practice'),now)
+  ||(history[a.kind]??-1)-(history[b.kind]??-1)||Number(a.concept===last)-Number(b.concept===last));
  const kind=candidates[0].kind,variant=state.practiceVariants[kind]||0;
  const e=exercise(kind+TEMPLATE_COUNT*variant);
  history[kind]=now;state.practiceVariants[kind]=variant+1;state.lastPracticeConcept=e.concept;
  return {...e,template:kind,choices:e.options?shuffle(e.options,rng):null};
 }
-const api={concepts,pool,nextQuestions,record,markShown,exercise,nextExercise,retryExercise,gradePractice,alternateExercise,TEMPLATE_COUNT};
+const api={concepts,pool,nextQuestions,record,markShown,exercise,nextExercise,retryExercise,gradePractice,alternateExercise,reviewStatus,reviewSummary,skillStats,migrateStats,practiceConcepts,TEMPLATE_COUNT};
 if(typeof module!=='undefined')module.exports=api;else root.GoForgeDaily=api;
 })(typeof window!=='undefined'?window:globalThis);
