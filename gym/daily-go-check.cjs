@@ -19,6 +19,18 @@ try {
  blocks.push('func(){\n'+e.fixedCode+'\n}()\nfmt.Println("DAILY-END")');
  expected.push(e.fixedAnswer);
  }
+ // Execute actual retry outputs/corrections, not just the initial templates.
+ for(const v of [0,41,82])for(let k=0;k<M.TEMPLATE_COUNT;k++){
+  const initial=M.exercise(k+v*M.TEMPLATE_COUNT);
+  const state={practiceVariants:{[k]:v+1},practiceHistory:{}};
+  const e=M.retryExercise(state,initial);
+  for(const p of e.imports||[])imports.add(p);
+  const code=e.options?e.fixedCode:e.code;
+  const answer=e.options?(e.fixedAnswer||({mutex:'true false',waitgroup:'done',context:'done',closeowner:String(Number(e.fixedCode.match(/i<(\d+)/)?.[1]))})[e.concept]):e.answer;
+  assert(code&&answer);
+  blocks.push('func(){\n'+code+'\n}()\nfmt.Println("DAILY-END")');
+  expected.push(answer.trim().replace(/\s+/g,' '));
+ }
  const source='package main\nimport (\n'+[...imports].map(x=>JSON.stringify(x)).join('\n')+'\n)\nfunc main(){\n'+blocks.join('\n')+'\n}\n';
  const file=path.join(dir,'main.go');fs.writeFileSync(file,source);
  const out=execFileSync('go',['run','-race',file],{encoding:'utf8',timeout:180000});
